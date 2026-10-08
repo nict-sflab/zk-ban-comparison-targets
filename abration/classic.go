@@ -13,6 +13,7 @@ type ClassicRevocationEntry struct {
 type ClassicCircuit struct {
 	Entries   []ClassicRevocationEntry `gnark:",public"`
 	SecretKey frontend.Variable        `gnark:",secret"`
+	Target    ClassicRevocationEntry   `gnark:",public"`
 }
 
 func (circuit *ClassicCircuit) Define(api frontend.API) error {
@@ -24,6 +25,17 @@ func (circuit *ClassicCircuit) Define(api frontend.API) error {
 
 		api.AssertIsDifferent(nym, entry.Nym)
 	}
+
+	nym, err := snark.CircuitHash(
+		api,
+		circuit.Target.Tag,
+		circuit.SecretKey,
+	)
+	if err != nil {
+		return err
+	}
+
+	api.AssertIsDifferent(nym, circuit.Target.Nym)
 
 	return nil
 }

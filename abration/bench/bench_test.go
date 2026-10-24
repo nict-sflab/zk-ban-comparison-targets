@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	abr "github.com/akakou/zk-ban-comparisons/abration"
+	"github.com/akakou/zk-ban/primitives"
 	zkbansnark "github.com/akakou/zk-ban/snark"
-	zkbantest "github.com/akakou/zk-ban/test"
 	zkbanwitness "github.com/akakou/zk-ban/witness"
 	"github.com/consensys/gnark/backend/groth16"
 	"github.com/consensys/gnark/constraint"
@@ -25,7 +25,7 @@ var (
 	}
 )
 
-var benchSecret = zkbanwitness.InitBigInt()
+var benchSecret = primitives.RandBigInt()
 
 func BenchmarkClassic(b *testing.B) {
 	for _, revocationCount := range classicBenchRevocationCounts {
@@ -69,16 +69,14 @@ func classicCircuitsForBench(
 ) (frontend.Circuit, frontend.Circuit) {
 	tb.Helper()
 
-	zkbanwitness.InitBigInt = zkbantest.InitBigInt
-
 	template := &abr.ClassicCircuit{
 		Entries: make([]abr.ClassicRevocationEntry, revocationCount),
 	}
 
-	tagBase := zkbanwitness.InitBigInt()
+	tagBase := zkbanwitness.MimcInitBigInt()
 	tag := new(big.Int).Add(&tagBase.Int, big.NewInt(1))
 
-	emptyNym := zkbantest.InitBigInt()
+	emptyNym := zkbanwitness.MimcInitBigInt()
 
 	entries := make([]abr.ClassicRevocationEntry, revocationCount)
 	for i := 0; i < revocationCount; i++ {

@@ -9,7 +9,7 @@ index dab98f3..ad8ce30 100644
 -    for i in 1..2 {
 -        size_vector.push(2_i32.pow(i));
 -    }
-+    size_vector.push(2_i32.pow(15));
++    size_vector.push(2_i32.pow(12636));
      experiment_with_blocklist_size(size_vector);
  }
  

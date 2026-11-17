@@ -17,25 +17,34 @@ type ClassicCircuit struct {
 }
 
 func (circuit *ClassicCircuit) Define(api frontend.API) error {
-	for _, entry := range circuit.Entries {
-		nym, err := snark.CircuitHash(api, entry.Tag, circuit.SecretKey)
+	if err := assertNotRevoked(api, circuit.SecretKey, circuit.Entries); err != nil {
+		return err
+	}
+	return assertNotRevoked(api, circuit.SecretKey, []ClassicRevocationEntry{circuit.Target})
+}
+
+const RevocationsPerProof = 1024
+
+// NonRevocationCircuit checks exactly 1024 entries. SecretKey must be the first
+// public input so LinkG16 can hide it and link proofs using the same key.
+type NonRevocationCircuit struct {
+	SecretKey frontend.Variable                           `gnark:",public"`
+	Entries   [RevocationsPerProof]ClassicRevocationEntry `gnark:",public"`
+}
+
+func (circuit *NonRevocationCircuit) Define(api frontend.API) error {
+	return assertNotRevoked(api, circuit.SecretKey, circuit.Entries[:])
+}
+
+func assertNotRevoked(api frontend.API, secretKey frontend.Variable, entries []ClassicRevocationEntry) error {
+	for _, entry := range entries {
+		nym, err := snark.CircuitHash(api, entry.Tag, secretKey)
 		if err != nil {
 			return err
 		}
 
 		api.AssertIsDifferent(nym, entry.Nym)
 	}
-
-	nym, err := snark.CircuitHash(
-		api,
-		circuit.Target.Tag,
-		circuit.SecretKey,
-	)
-	if err != nil {
-		return err
-	}
-
-	api.AssertIsDifferent(nym, circuit.Target.Nym)
 
 	return nil
 }

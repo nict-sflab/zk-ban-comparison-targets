@@ -12,6 +12,7 @@ require (
 	github.com/akakou/zk-ban v0.0.0-00010101000000-000000000000
 	github.com/consensys/gnark v0.16.4
 	github.com/consensys/gnark-crypto v0.22.0
+	golang.org/x/sys v0.48.0
 	linkg16 v0.0.0
 )
 
@@ -27,5 +28,4 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
-	golang.org/x/sys v0.48.0 // indirect
 )

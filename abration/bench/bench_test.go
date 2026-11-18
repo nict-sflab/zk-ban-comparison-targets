@@ -2,6 +2,7 @@ package bench_test
 
 import (
 	"math/big"
+	"os"
 	"runtime"
 	"sync"
 	"testing"
@@ -16,10 +17,10 @@ import (
 	blsCS "github.com/consensys/gnark/constraint/bls12-381"
 	"github.com/consensys/gnark/frontend"
 	"github.com/consensys/gnark/frontend/cs/r1cs"
+	"golang.org/x/sys/unix"
 )
 
-// Each operation handles T proofs checking 1024 entries apiece.
-const T = 12636 / 64
+const T = 12636 / abr.RevocationsPerProof
 
 func BenchmarkNonRevocation(b *testing.B) {
 	var secret fr.Element
@@ -107,12 +108,21 @@ func BenchmarkNonRevocation(b *testing.B) {
 		b.ReportMetric(T, "proofs/op")
 		b.ReportMetric(T*abr.RevocationsPerProof, "entries/op")
 		b.ReportMetric(float64(min(parallelism, T)), "workers")
+		var start, end unix.Timespec
+		if err := unix.ClockGettime(unix.CLOCK_BOOTTIME, &start); err != nil {
+			b.Fatal(err)
+		}
 		for i := 0; i < b.N; i++ {
 			_, err := prove()
 			if err != nil {
 				b.Fatal(err)
 			}
 		}
+		if err := unix.ClockGettime(unix.CLOCK_BOOTTIME, &end); err != nil {
+			b.Fatal(err)
+		}
+		b.StopTimer()
+		b.Logf("pid=%d clock=CLOCK_BOOTTIME start_ns=%d end_ns=%d iterations=%d", os.Getpid(), start.Nano(), end.Nano(), b.N)
 	})
 	b.Run("Link", func(b *testing.B) {
 		var proof *linkg16.Proof

@@ -16,8 +16,11 @@ fn chunk_proof(c: &mut Criterion) {
     let mut rng = test_rng();
     let priv_id = PrivateId::gen(&mut rng);
 
-    let chunk_size = 1024;
-    let num_chunks = 32;
+    let chunk_size = 64;
+    let num_chunks = 12636 / 64;
+    // failed
+    // let chunk_size = 128;
+    // let num_chunks = 8;
     let chunk = Chunk::gen_with_size(&mut rng, chunk_size);
 
     let (chunk_pk, _) = chunk_setup(&mut rng, chunk_size);

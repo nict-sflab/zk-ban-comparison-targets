@@ -16,7 +16,7 @@ fn print_size(label: &str, bytes: usize) {
 
 fn main() {
     let num_pubkeys = env_usize("SNARKBLOCK_NUM_PUBKEYS", 1);
-    let head_chunk_size = env_usize("SNARKBLOCK_HEAD_CHUNK_SIZE", 1024);
+    let head_chunk_size = env_usize("SNARKBLOCK_HEAD_CHUNK_SIZE", 64);
 
     let mut rng = test_rng();
 

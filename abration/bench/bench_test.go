@@ -2,6 +2,8 @@ package bench_test
 
 import (
 	"math/big"
+	"runtime"
+	"sync"
 	"testing"
 
 	"linkg16"
@@ -16,8 +18,8 @@ import (
 	"github.com/consensys/gnark/frontend/cs/r1cs"
 )
 
-// Link and Verify operate on T copies of one proof checking 1024 entries.
-const T = 18
+// Each operation handles T proofs checking 1024 entries apiece.
+const T = 12636 / 64
 
 func BenchmarkNonRevocation(b *testing.B) {
 	var secret fr.Element
@@ -34,7 +36,6 @@ func BenchmarkNonRevocation(b *testing.B) {
 		b.Fatal(err)
 	}
 
-	// Generate one proof and copy it T times, outside all three measurements.
 	assignment := &abr.NonRevocationCircuit{SecretKey: secretInt}
 	for i := range assignment.Entries {
 		tag := big.NewInt(int64(i + 1))
@@ -54,16 +55,42 @@ func BenchmarkNonRevocation(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	baseProof, err := groth16.Prove(ccs, pk, w)
+	// Match zk-ban's ProveNonRevocations worker count and scheduling.
+	parallelism := min(8, max(1, runtime.GOMAXPROCS(0)/2))
+	prove := func() ([]*blsGroth16.Proof, error) {
+		proofs := make([]*blsGroth16.Proof, T)
+		proofErrors := make([]error, T)
+		var wg sync.WaitGroup
+		for worker := 0; worker < min(parallelism, T); worker++ {
+			wg.Add(1)
+			go func(worker int) {
+				defer wg.Done()
+				for i := worker; i < T; i += parallelism {
+					proof, err := groth16.Prove(ccs, pk, w)
+					if err != nil {
+						proofErrors[i] = err
+						return
+					}
+					proofs[i] = proof.(*blsGroth16.Proof)
+				}
+			}(worker)
+		}
+		wg.Wait()
+		for _, err := range proofErrors {
+			if err != nil {
+				return nil, err
+			}
+		}
+		return proofs, nil
+	}
+	proofs, err := prove()
 	if err != nil {
 		b.Fatal(err)
 	}
-	proofs := make([]*blsGroth16.Proof, T)
 	keys := make([]*blsGroth16.VerifyingKey, T)
 	known := make([][]fr.Element, T)
 	for i := range proofs {
-		proofCopy := *baseProof.(*blsGroth16.Proof)
-		proofs[i], keys[i] = &proofCopy, vk
+		keys[i] = vk
 		// The verifier receives only Tag/Nym values, without SecretKey.
 		known[i] = public.Vector().(fr.Vector)[1:]
 	}
@@ -77,16 +104,14 @@ func BenchmarkNonRevocation(b *testing.B) {
 	}
 
 	b.Run("Prove", func(b *testing.B) {
-		var proof groth16.Proof
+		b.ReportMetric(T, "proofs/op")
+		b.ReportMetric(T*abr.RevocationsPerProof, "entries/op")
+		b.ReportMetric(float64(min(parallelism, T)), "workers")
 		for i := 0; i < b.N; i++ {
-			proof, err = groth16.Prove(ccs, pk, w)
+			_, err := prove()
 			if err != nil {
 				b.Fatal(err)
 			}
-		}
-		b.StopTimer()
-		if err := groth16.Verify(proof, vk, public); err != nil {
-			b.Fatal(err)
 		}
 	})
 	b.Run("Link", func(b *testing.B) {

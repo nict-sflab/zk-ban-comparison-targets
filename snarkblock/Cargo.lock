@@ -391,6 +391,7 @@ name = "bench-snarkblock"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "libc",
  "rayon",
  "snarkblock",
  "thiserror",

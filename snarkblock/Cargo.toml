@@ -11,6 +11,7 @@ thiserror = "1"
 
 [dev-dependencies]
 criterion = { version = "0.3", features = ["html_reports"] }
+libc = "0.2"
 
 [profile.release]
 debug = true

@@ -22,13 +22,13 @@ import (
 
 const T = 12636 / abr.RevocationsPerProof
 
-func BenchmarkNonRevocation(b *testing.B) {
+func BenchmarkSync(b *testing.B) {
 	var secret fr.Element
 	if _, err := secret.SetRandom(); err != nil {
 		b.Fatal(err)
 	}
 	secretInt := secret.BigInt(new(big.Int))
-	ccs, err := frontend.Compile(snark.EcCurve.ScalarField(), r1cs.NewBuilder, &abr.NonRevocationCircuit{})
+	ccs, err := frontend.Compile(snark.EcCurve.ScalarField(), r1cs.NewBuilder, &abr.SyncCircuit{})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func BenchmarkNonRevocation(b *testing.B) {
 		b.Fatal(err)
 	}
 
-	assignment := &abr.NonRevocationCircuit{SecretKey: secretInt}
+	assignment := &abr.SyncCircuit{SecretKey: secretInt}
 	for i := range assignment.Entries {
 		tag := big.NewInt(int64(i + 1))
 		nym, err := snark.CommitHash(tag, secretInt)
@@ -56,7 +56,7 @@ func BenchmarkNonRevocation(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	// Match zk-ban's ProveNonRevocations worker count and scheduling.
+	// Match zk-ban's SyncProves worker count and scheduling.
 	parallelism := min(8, max(1, runtime.GOMAXPROCS(0)/2))
 	prove := func() ([]*blsGroth16.Proof, error) {
 		proofs := make([]*blsGroth16.Proof, T)

@@ -25,7 +25,7 @@ print(f'results: {output}', flush=True)
 print(f'Running {args.target} sync on Termux; preparation can take several minutes.', flush=True)
 
 command = {
-    'classical': "cd ../abration\ngo test ./bench -run '^$' -bench '^BenchmarkNonRevocation/Prove$' -benchtime 1x -timeout 0",
+    'classical': "cd ../abration\ngo test ./bench -run '^$' -bench '^BenchmarkSync/Prove$' -benchtime 1x -timeout 0",
     'snarkblock': 'cd ../snarkblock\ncargo run --offline --release --example sync_power',
     'alpaca': f'cd ../alpaca/alpaca\nRSMT2_CVC4_CMD=cvc5 cargo run --offline --release --example sync_power -- {args.syncs}',
 }[args.target]

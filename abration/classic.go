@@ -25,14 +25,14 @@ func (circuit *ClassicCircuit) Define(api frontend.API) error {
 
 const RevocationsPerProof = 64
 
-// NonRevocationCircuit checks exactly 64 entries. SecretKey must be the first
+// SyncCircuit checks exactly 64 entries. SecretKey must be the first
 // public input so LinkG16 can hide it and link proofs using the same key.
-type NonRevocationCircuit struct {
+type SyncCircuit struct {
 	SecretKey frontend.Variable                           `gnark:",public"`
 	Entries   [RevocationsPerProof]ClassicRevocationEntry `gnark:",public"`
 }
 
-func (circuit *NonRevocationCircuit) Define(api frontend.API) error {
+func (circuit *SyncCircuit) Define(api frontend.API) error {
 	return assertNotRevoked(api, circuit.SecretKey, circuit.Entries[:])
 }
 

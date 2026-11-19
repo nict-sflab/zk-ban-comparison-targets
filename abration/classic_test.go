@@ -12,13 +12,13 @@ import (
 	"github.com/consensys/gnark/frontend/cs/r1cs"
 )
 
-func TestNonRevocationCircuit(t *testing.T) {
+func TestSyncCircuit(t *testing.T) {
 	const secret = 17
-	ccs, err := frontend.Compile(snark.EcCurve.ScalarField(), r1cs.NewBuilder, &abr.NonRevocationCircuit{})
+	ccs, err := frontend.Compile(snark.EcCurve.ScalarField(), r1cs.NewBuilder, &abr.SyncCircuit{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	assignment := &abr.NonRevocationCircuit{SecretKey: secret}
+	assignment := &abr.SyncCircuit{SecretKey: secret}
 	revokedNyms := make([]*big.Int, abr.RevocationsPerProof)
 	for i := range assignment.Entries {
 		tag := big.NewInt(int64(i + 1))

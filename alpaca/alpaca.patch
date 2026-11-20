@@ -1,3 +1,11 @@
+diff --git a/.cargo/config.toml b/.cargo/config.toml
+new file mode 100644
+index 0000000..11700c7
+--- /dev/null
++++ b/.cargo/config.toml
+@@ -0,0 +1,2 @@
++[build]
++jobs = 2
 diff --git a/Cargo.lock b/Cargo.lock
 index fea5ab6..4b40054 100644
 --- a/Cargo.lock
@@ -19,21 +27,72 @@ index fea5ab6..4b40054 100644
   "neptune",
   "nova-snark",
 diff --git a/Cargo.toml b/Cargo.toml
-index ad56123..29d51a6 100644
+index ad56123..254ba89 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -34,6 +34,9 @@ bincode = { version = "1.3.3", default-features = false }
+@@ -34,6 +34,12 @@ bincode = { version = "1.3.3", default-features = false }
  lazy_static = { version = "1.5.0" }
  flate2 = "1.0.34"
  
++[target.'cfg(target_os = "android")'.dependencies]
++gmp-mpfr-sys = { version = "1.4", features = ["c-no-tests"] }
++
 +[dev-dependencies]
 +libc = "0.2"
 +
  [features]
  abomonation = []
  
+diff --git a/circ-alpaca/Cargo.toml b/circ-alpaca/Cargo.toml
+index bbb1b04..29dd846 100644
+--- a/circ-alpaca/Cargo.toml
++++ b/circ-alpaca/Cargo.toml
+@@ -53,6 +53,9 @@ paste = "1.0"
+ im = "15"
+ once_cell = "1"
+ 
++[target.'cfg(target_os = "android")'.dependencies]
++gmp-mpfr-sys = { version = "1.4", features = ["c-no-tests"] }
++
+ [dev-dependencies]
+ quickcheck = "1"
+ quickcheck_macros = "1"
+diff --git a/circ-alpaca/alpaca/relations/preprocess.zsh b/circ-alpaca/alpaca/relations/preprocess.zsh
+index df83273..b79ebbd 100644
+--- a/circ-alpaca/alpaca/relations/preprocess.zsh
++++ b/circ-alpaca/alpaca/relations/preprocess.zsh
+@@ -6,8 +6,14 @@ disable -r time
+ 
+ MODE=release # debug or release
+ DIR=$1
+-BIN=$DIR/target/$MODE/examples/circ
+-ZK_BIN=$DIR/target/$MODE/examples/zk
++BIN=$DIR/../target/$MODE/examples/circ
++ZK_BIN=$DIR/../target/$MODE/examples/zk
++
++cargo build --release --locked --manifest-path "$DIR/Cargo.toml" --target-dir "$DIR/../target" --features r1cs,zok,spartan --example circ --example zk
++
++if ! command -v cvc4 >/dev/null && command -v cvc5 >/dev/null; then
++    export RSMT2_CVC4_CMD=${RSMT2_CVC4_CMD:-cvc5}
++fi
+ 
+ modulus=28948022309329048855892746252171976963363056481941647379679742748393362948097
+ 
+diff --git a/circ-alpaca/circ_fields/src/lib.rs b/circ-alpaca/circ_fields/src/lib.rs
+index cd6407a..09f3e85 100644
+--- a/circ-alpaca/circ_fields/src/lib.rs
++++ b/circ-alpaca/circ_fields/src/lib.rs
+@@ -314,7 +314,7 @@ impl FieldV {
+         let ptr: *const FullFieldV = self.0 as *const _;
+         unsafe { &*ptr }
+     }
+-    fn full_cow(&self) -> std::borrow::Cow<FullFieldV> {
++    fn full_cow(&self) -> std::borrow::Cow<'_, FullFieldV> {
+         if self.is_full() {
+             std::borrow::Cow::Borrowed(self.full_ref())
+         } else {
 diff --git a/examples/example.rs b/examples/example.rs
-index dab98f3..21e3f23 100644
+index dab98f3..75c62a4 100644
 --- a/examples/example.rs
 +++ b/examples/example.rs
 @@ -20,9 +20,7 @@ pub const VER_TIMER_FILE: &str = "ver_time.txt";
@@ -43,7 +102,7 @@ index dab98f3..21e3f23 100644
 -    for i in 1..2 {
 -        size_vector.push(2_i32.pow(i));
 -    }
-+    size_vector.push(12636);
++    size_vector.push(9175);
      experiment_with_blocklist_size(size_vector);
  }
  

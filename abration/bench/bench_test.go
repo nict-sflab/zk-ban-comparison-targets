@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const T = 12636 / abr.RevocationsPerProof
+const T = 9175 / abr.RevocationsPerProof
 
 func BenchmarkSync(b *testing.B) {
 	var secret fr.Element

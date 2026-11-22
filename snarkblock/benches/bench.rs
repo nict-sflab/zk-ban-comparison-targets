@@ -14,6 +14,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const revocation_per_day: usize = 9408;
+
 use criterion::{criterion_group, criterion_main, Criterion};
 use rayon::prelude::*;
 
@@ -68,7 +70,7 @@ fn chunk_proof(_c: &mut Criterion) {
         .expect("invalid SNARKBLOCK_CHUNK_SIZE");
     assert!(chunk_size > 0);
     let num_chunks = env::var("SNARKBLOCK_NUM_CHUNKS")
-        .unwrap_or_else(|_| (9408 / chunk_size).to_string())
+        .unwrap_or_else(|_| (revocation_per_day / chunk_size).to_string())
         .parse::<usize>()
         .expect("invalid SNARKBLOCK_NUM_CHUNKS");
     assert!(num_chunks > 0);
@@ -119,7 +121,7 @@ fn full_attestation(c: &mut Criterion) {
         .expect("invalid SNARKBLOCK_HEAD_CHUNK_SIZE");
     assert!(head_chunk_size > 0);
     let entries = env::var("SNARKBLOCK_ENTRIES")
-        .unwrap_or_else(|_| "3348875".into())
+        .unwrap_or_else(|_| (revocation_per_day * 365).to_string().into())
         .parse::<usize>()
         .expect("invalid SNARKBLOCK_ENTRIES");
     let num_head_chunks = (entries.div_ceil(head_chunk_size) + 2)

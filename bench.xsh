@@ -1,7 +1,7 @@
 #!/usr/bin/env xonsh
 from pathlib import Path
 
-$RAISE_SUBPROC_ERROR = True
+$XONSH_SUBPROC_CMD_RAISE_ERROR = True
 cd @(Path(__file__).resolve().parent)
 
 bash bench.sh setup

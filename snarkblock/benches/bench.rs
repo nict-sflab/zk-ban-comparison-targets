@@ -50,8 +50,8 @@ fn full_attestation(c: &mut Criterion) {
 
     let mut proof_sizes: Vec<(bool, usize, usize, usize)> = Vec::new();
 
-    let head_chunk_size = 32768;
-    let num_head_chunks = 254;
+    let head_chunk_size = 512;
+    let num_head_chunks = 8190;
 
     let num_pubkeys = 1;
 
@@ -194,6 +194,6 @@ fn full_attestation(c: &mut Criterion) {
     );
 }
 
-criterion_group!(benches, chunk_proof);
-// criterion_group!(benches, full_attestation);
+criterion_group!(benches, full_attestation);
+// criterion_group!(benches, chunk_proof);
 criterion_main!(benches);

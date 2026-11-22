@@ -1,0 +1,79 @@
+diff --git a/snarkblock/src/api.rs b/snarkblock/src/api.rs
+--- a/snarkblock/src/api.rs
++++ b/snarkblock/src/api.rs
+@@ -291,8 +291,10 @@
+ }
+
+ /// A HiCIAP proving key for aggregating issuance-and-tag-well-formedness proofs
++#[derive(CanonicalSerialize, CanonicalDeserialize)]
+ pub struct AggIwfProvingKey(HiciapProvingKey<Bls12_381>);
+ /// A HiCIAP verifying key for aggregated issuance-and-tag-well-formedness proofs
++#[derive(CanonicalSerialize, CanonicalDeserialize)]
+ pub struct AggIwfVerifKey(HiciapVerifKey<Bls12_381>);
+
+ /// Returns a proving key and verifying key for aggregating issuance-and-tag-well-formedness proofs
+@@ -436,10 +438,10 @@
+ }
+
+ /// A HiCIAP proving key for aggregating chunk non-membership proofs
+-#[derive(Clone)]
++#[derive(Clone, CanonicalSerialize, CanonicalDeserialize)]
+ pub struct AggChunkProvingKey(HiciapProvingKey<Bls12_381>);
+ /// A HiCIAP verifying key for aggregated chunk non-membership proofs
+-#[derive(Clone)]
++#[derive(Clone, CanonicalSerialize, CanonicalDeserialize)]
+ pub struct AggChunkVerifKey(HiciapVerifKey<Bls12_381>);
+
+ /// Returns a blocklist-length-specific proving key and verifying key for aggregated chunk proofs
+diff --git a/hiciap/src/hiciap.rs b/hiciap/src/hiciap.rs
+--- a/hiciap/src/hiciap.rs
++++ b/hiciap/src/hiciap.rs
+@@ -41,6 +41,48 @@
+ /// A succinct verification key for HiCIAP proofs
+ #[derive(Clone)]
+ pub struct HiciapVerifKey<P: PairingEngine>(tipa::VerifierSRS<P>);
++
++impl<P: PairingEngine> CanonicalSerialize for HiciapProvingKey<P> {
++    fn serialize<W: Write>(&self, mut writer: W) -> Result<(), SerializationError> {
++        self.0.g_alpha_powers.serialize(&mut writer)?;
++        self.0.h_beta_powers.serialize(&mut writer)?;
++        self.0.g_beta.serialize(&mut writer)?;
++        self.0.h_alpha.serialize(&mut writer)?;
++        Ok(())
++    }
++
++    fn serialized_size(&self) -> usize {
++        self.0.g_alpha_powers.serialized_size() + self.0.h_beta_powers.serialized_size() + self.0.g_beta.serialized_size() + self.0.h_alpha.serialized_size()
++    }
++}
++
++impl<P: PairingEngine> CanonicalDeserialize for HiciapProvingKey<P> {
++    fn deserialize<R: Read>(reader: R) -> Result<Self, SerializationError> {
++        let (g_alpha_powers, h_beta_powers, g_beta, h_alpha) = CanonicalDeserialize::deserialize(reader)?;
++        Ok(Self(tipa::SRS { g_alpha_powers, h_beta_powers, g_beta, h_alpha }))
++    }
++}
++
++impl<P: PairingEngine> CanonicalSerialize for HiciapVerifKey<P> {
++    fn serialize<W: Write>(&self, mut writer: W) -> Result<(), SerializationError> {
++        self.0.g.serialize(&mut writer)?;
++        self.0.h.serialize(&mut writer)?;
++        self.0.g_beta.serialize(&mut writer)?;
++        self.0.h_alpha.serialize(&mut writer)?;
++        Ok(())
++    }
++
++    fn serialized_size(&self) -> usize {
++        self.0.g.serialized_size() + self.0.h.serialized_size() + self.0.g_beta.serialized_size() + self.0.h_alpha.serialized_size()
++    }
++}
++
++impl<P: PairingEngine> CanonicalDeserialize for HiciapVerifKey<P> {
++    fn deserialize<R: Read>(reader: R) -> Result<Self, SerializationError> {
++        let (g, h, g_beta, h_alpha) = CanonicalDeserialize::deserialize(reader)?;
++        Ok(Self(tipa::VerifierSRS { g, h, g_beta, h_alpha }))
++    }
++}
+
+ impl<'a, P: PairingEngine> From<&'a HiciapProvingKey<P>> for HiciapVerifKey<P> {
+     fn from(pk: &HiciapProvingKey<P>) -> HiciapVerifKey<P> {

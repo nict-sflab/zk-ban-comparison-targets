@@ -1,19 +1,21 @@
 Gnuplot not found, using plotters backend
-Benchmarking Proving 1 SB attestation [nc=8190,cs=512,np=1]
-Benchmarking Proving 1 SB attestation [nc=8190,cs=512,np=1]: Warming up for 3.0000 s
+Benchmarking Proving 1 SB attestation [nc=8190,cs=731,np=1]
+Benchmarking Proving 1 SB attestation [nc=8190,cs=731,np=1]: Warming up for 3.0000 s
 
-Warning: Unable to complete 10 samples in 5.0s. You may wish to increase target time to 610.0s.
-Benchmarking Proving 1 SB attestation [nc=8190,cs=512,np=1]: Collecting 10 samples in estimated 610.02 s (10 iterations)
-Benchmarking Proving 1 SB attestation [nc=8190,cs=512,np=1]: Analyzing
-Proving 1 SB attestation [nc=8190,cs=512,np=1]
-                        time:   [61.100 s 64.435 s 68.173 s]
+Warning: Unable to complete 10 samples in 5.0s. You may wish to increase target time to 606.0s.
+Benchmarking Proving 1 SB attestation [nc=8190,cs=731,np=1]: Collecting 10 samples in estimated 605.97 s (10 iterations)
+Benchmarking Proving 1 SB attestation [nc=8190,cs=731,np=1]: Analyzing
+Proving 1 SB attestation [nc=8190,cs=731,np=1]
+                        time:   [64.620 s 67.464 s 70.047 s]
 
-Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=512,np=1]
-Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=512,np=1]: Warming up for 3.0000 s
+Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=731,np=1]
+Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=731,np=1]: Warming up for 3.0000 s
 
-Warning: Unable to complete 10 samples in 5.0s. You may wish to increase target time to 6.9s.
-Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=512,np=1]: Collecting 10 samples in estimated 6.9295 s (10 iterations)
-Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=512,np=1]: Analyzing
-Verifying 1 SB proof [buf,nc=8190,cs=512,np=1]
-                        time:   [677.00 ms 695.96 ms 715.98 ms]
+Warning: Unable to complete 10 samples in 5.0s. You may wish to increase target time to 7.0s.
+Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=731,np=1]: Collecting 10 samples in estimated 6.9631 s (10 iterations)
+Benchmarking Verifying 1 SB proof [buf,nc=8190,cs=731,np=1]: Analyzing
+Verifying 1 SB proof [buf,nc=8190,cs=731,np=1]
+                        time:   [664.09 ms 683.31 ms 705.42 ms]
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
 

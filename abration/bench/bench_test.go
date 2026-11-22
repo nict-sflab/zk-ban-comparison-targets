@@ -1,8 +1,11 @@
 package bench_test
 
 import (
+	"fmt"
+	"io"
 	"math/big"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"testing"
@@ -11,6 +14,7 @@ import (
 
 	abr "github.com/akakou/zk-ban-comparisons/abration"
 	"github.com/akakou/zk-ban/snark"
+	bls381 "github.com/consensys/gnark-crypto/ecc/bls12-381"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
 	"github.com/consensys/gnark/backend/groth16"
 	blsGroth16 "github.com/consensys/gnark/backend/groth16/bls12-381"
@@ -20,22 +24,75 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const T = 9175 / abr.RevocationsPerProof
+const T = 9408 / abr.RevocationsPerProof
 
 func BenchmarkSync(b *testing.B) {
+	b.StopTimer()
+	phase := os.Getenv("BENCH_PHASE")
+	if phase == "" {
+		phase = "all"
+	}
+
+	keyDir := os.Getenv("CLASSIC_KEY_DIR")
+	ccs := new(blsCS.R1CS)
+	pk := new(blsGroth16.ProvingKey)
+	vk := new(blsGroth16.VerifyingKey)
+	if phase == "setup" || keyDir == "" {
+		compiled, err := frontend.Compile(snark.EcCurve.ScalarField(), r1cs.NewBuilder, &abr.SyncCircuit{})
+		if err != nil {
+			b.Fatal(err)
+		}
+		ccs = compiled.(*blsCS.R1CS)
+		pk, vk, err = linkg16.Setup(ccs)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+	if keyDir != "" {
+		flags := os.O_RDONLY
+		if phase == "setup" {
+			if err := os.MkdirAll(keyDir, 0755); err != nil {
+				b.Fatal(err)
+			}
+			flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+		}
+		for _, item := range []struct {
+			name string
+			data interface {
+				io.ReaderFrom
+				io.WriterTo
+			}
+		}{{"sync.r1cs", ccs}, {"sync.pk", pk}, {"sync.vk", vk}} {
+			file, err := os.OpenFile(filepath.Join(keyDir, item.name), flags, 0600)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if phase == "setup" {
+				_, err = item.data.WriteTo(file)
+			} else {
+				_, err = item.data.ReadFrom(file)
+			}
+			file.Close()
+			if err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+	if phase == "setup" {
+		return
+	}
+	boottime := func() int64 {
+		var ts unix.Timespec
+		if err := unix.ClockGettime(unix.CLOCK_BOOTTIME, &ts); err != nil {
+			b.Fatal(err)
+		}
+		return ts.Nano()
+	}
 	var secret fr.Element
 	if _, err := secret.SetRandom(); err != nil {
 		b.Fatal(err)
 	}
 	secretInt := secret.BigInt(new(big.Int))
-	ccs, err := frontend.Compile(snark.EcCurve.ScalarField(), r1cs.NewBuilder, &abr.SyncCircuit{})
-	if err != nil {
-		b.Fatal(err)
-	}
-	pk, vk, err := linkg16.Setup(ccs.(*blsCS.R1CS))
-	if err != nil {
-		b.Fatal(err)
-	}
 
 	assignment := &abr.SyncCircuit{SecretKey: secretInt}
 	for i := range assignment.Entries {
@@ -100,48 +157,84 @@ func BenchmarkSync(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	if err := linkg16.Verify(linked, keys, known); err != nil {
-		b.Fatal(err)
+	if phase == "verify" && keyDir != "" {
+		file, err := os.Create(filepath.Join(keyDir, "signature.bin"))
+		if err != nil {
+			b.Fatal(err)
+		}
+		encoder := bls381.NewEncoder(file)
+		values := []any{uint32(len(linked.Instances))}
+		for i := range linked.Instances {
+			proof := &linked.Instances[i]
+			values = append(values, &proof.A, &proof.B, &proof.C, &proof.U)
+		}
+		values = append(values, linked.EqWire.T, linked.EqWire.Rho, linked.EqWire.Sigma)
+		for _, value := range values {
+			if err := encoder.Encode(value); err != nil {
+				b.Fatal(err)
+			}
+		}
+		if err := file.Close(); err != nil {
+			b.Fatal(err)
+		}
 	}
 
-	b.Run("Prove", func(b *testing.B) {
-		b.ReportMetric(T, "proofs/op")
-		b.ReportMetric(T*abr.RevocationsPerProof, "entries/op")
-		b.ReportMetric(float64(min(parallelism, T)), "workers")
-		var start, end unix.Timespec
-		if err := unix.ClockGettime(unix.CLOCK_BOOTTIME, &start); err != nil {
+	if phase == "all" || phase == "verify" {
+		if err := linkg16.Verify(linked, keys, known); err != nil {
 			b.Fatal(err)
 		}
-		for i := 0; i < b.N; i++ {
-			_, err := prove()
-			if err != nil {
-				b.Fatal(err)
+	}
+
+	if phase == "all" || phase == "prove" || phase == "sync" {
+		var start, end int64
+		var trials int
+		b.Run("Prove", func(b *testing.B) {
+			b.ReportMetric(T, "proofs/op")
+			b.ReportMetric(T*abr.RevocationsPerProof, "entries/op")
+			b.ReportMetric(float64(min(parallelism, T)), "workers")
+			start = boottime()
+			for i := 0; i < b.N; i++ {
+				_, err := prove()
+				if err != nil {
+					b.Fatal(err)
+				}
 			}
-		}
-		if err := unix.ClockGettime(unix.CLOCK_BOOTTIME, &end); err != nil {
-			b.Fatal(err)
-		}
-		b.StopTimer()
-		b.Logf("pid=%d clock=CLOCK_BOOTTIME start_ns=%d end_ns=%d iterations=%d", os.Getpid(), start.Nano(), end.Nano(), b.N)
-	})
-	b.Run("Link", func(b *testing.B) {
-		var proof *linkg16.Proof
-		for i := 0; i < b.N; i++ {
-			proof, err = linkg16.Link(shared, proofs, keys, known)
-			if err != nil {
-				b.Fatal(err)
+			end = boottime()
+			trials = b.N
+			b.StopTimer()
+		})
+		fmt.Printf("pid=%d clock=CLOCK_BOOTTIME start_ns=%d end_ns=%d iterations=1 trials=%d latency_s=%.9f\n", os.Getpid(), start, end, trials, float64(end-start)/1e9/float64(trials))
+	}
+	if phase == "all" || phase == "prove" || phase == "auth" {
+		var start, end int64
+		var trials int
+		b.Run("Link", func(b *testing.B) {
+			var proof *linkg16.Proof
+			start = boottime()
+			for i := 0; i < b.N; i++ {
+				proof, err = linkg16.Link(shared, proofs, keys, known)
+				if err != nil {
+					b.Fatal(err)
+				}
 			}
-		}
-		b.StopTimer()
-		if err := linkg16.Verify(proof, keys, known); err != nil {
-			b.Fatal(err)
-		}
-	})
-	b.Run("Verify", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
-			if err := linkg16.Verify(linked, keys, known); err != nil {
-				b.Fatal(err)
+			end = boottime()
+			trials = b.N
+			b.StopTimer()
+			if phase == "all" {
+				if err := linkg16.Verify(proof, keys, known); err != nil {
+					b.Fatal(err)
+				}
 			}
-		}
-	})
+		})
+		fmt.Printf("pid=%d clock=CLOCK_BOOTTIME start_ns=%d end_ns=%d iterations=1 trials=%d latency_s=%.9f\n", os.Getpid(), start, end, trials, float64(end-start)/1e9/float64(trials))
+	}
+	if phase == "all" || phase == "verify" {
+		b.Run("Verify", func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				if err := linkg16.Verify(linked, keys, known); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
 }

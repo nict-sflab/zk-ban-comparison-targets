@@ -1,6 +1,6 @@
 use snarkblock::ark_serialize::CanonicalSerialize;
 use snarkblock::rand::{rngs::StdRng, SeedableRng};
-use snarkblock::{chunk_setup, issuance_and_wf_setup};
+use snarkblock::{agg_chunk_setup, agg_iwf_setup, chunk_setup, issuance_and_wf_setup};
 use std::{
     env,
     error::Error,
@@ -35,6 +35,33 @@ fn main() -> Result<(), Box<dyn Error>> {
         writer.flush()?;
         let mut writer =
             BufWriter::new(File::create(key_dir.join(format!("iwf-{num_pubkeys}.vk")))?);
+        vk.serialize_uncompressed(&mut writer)?;
+        writer.flush()?;
+
+        let (pk, vk) = agg_iwf_setup(&mut rng);
+        let mut writer = BufWriter::new(File::create(key_dir.join("agg-iwf.pk"))?);
+        pk.serialize_uncompressed(&mut writer)?;
+        writer.flush()?;
+        let mut writer = BufWriter::new(File::create(key_dir.join("agg-iwf.vk"))?);
+        vk.serialize_uncompressed(&mut writer)?;
+        writer.flush()?;
+
+        let entries = env::var("SNARKBLOCK_ENTRIES")
+            .unwrap_or_else(|_| "3348875".into())
+            .parse::<usize>()?;
+        let num_chunks = (entries.div_ceil(chunk_size) + 2)
+            .next_power_of_two()
+            .max(16)
+            - 2;
+        let (pk, vk) = agg_chunk_setup(&mut rng, num_chunks);
+        let mut writer = BufWriter::new(File::create(
+            key_dir.join(format!("agg-chunk-{num_chunks}.pk")),
+        )?);
+        pk.serialize_uncompressed(&mut writer)?;
+        writer.flush()?;
+        let mut writer = BufWriter::new(File::create(
+            key_dir.join(format!("agg-chunk-{num_chunks}.vk")),
+        )?);
         vk.serialize_uncompressed(&mut writer)?;
         writer.flush()?;
     }

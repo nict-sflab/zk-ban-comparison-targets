@@ -1,14 +1,32 @@
 use rayon::prelude::*;
+use snarkblock::ark_serialize::CanonicalDeserialize;
 use snarkblock::test_util::test_rng;
-use snarkblock::{chunk_setup, Chunk, ChunkProver, PrivateId};
+use snarkblock::{chunk_setup, Chunk, ChunkProver, ChunkProvingKey, PrivateId};
+use std::{env, error::Error, fs::File, io::BufReader, path::PathBuf, time::Instant};
 
-fn main() {
+fn main() -> Result<(), Box<dyn Error>> {
     let mut rng = test_rng();
-    let chunk_size = 64;
-    let num_chunks = 12636 / chunk_size;
+    let chunk_size = env::var("SNARKBLOCK_CHUNK_SIZE")
+        .unwrap_or_else(|_| "64".into())
+        .parse::<usize>()?;
+    assert!(chunk_size > 0);
+    let num_chunks = env::var("SNARKBLOCK_NUM_CHUNKS")
+        .unwrap_or_else(|_| (12636 / chunk_size).to_string())
+        .parse::<usize>()?;
+    assert!(num_chunks > 0);
     let priv_id = PrivateId::gen(&mut rng);
     let chunk = Chunk::gen_with_size(&mut rng, chunk_size);
-    let (proving_key, _) = chunk_setup(&mut rng, chunk_size);
+    let start = Instant::now();
+    let proving_key = if let Some(key_dir) = env::var_os("SNARKBLOCK_KEY_DIR") {
+        let path = PathBuf::from(key_dir).join(format!("chunk-{chunk_size}.pk"));
+        let key = ChunkProvingKey::deserialize_uncompressed(BufReader::new(File::open(path)?))?;
+        println!("key_load_s={:.3}", start.elapsed().as_secs_f64());
+        key
+    } else {
+        let (key, _) = chunk_setup(&mut rng, chunk_size);
+        println!("key_setup_s={:.3}", start.elapsed().as_secs_f64());
+        key
+    };
     let prover = ChunkProver {
         priv_id,
         proving_key,
@@ -46,4 +64,5 @@ fn main() {
         "pid={} clock=CLOCK_BOOTTIME start_ns={start} end_ns={end} iterations=1",
         std::process::id()
     );
+    Ok(())
 }

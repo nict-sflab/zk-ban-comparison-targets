@@ -34,7 +34,7 @@ def summarize(output, row):
 parser = argparse.ArgumentParser()
 parser.add_argument('target', nargs='?', default='all', choices=['all', 'classic', 'classical', 'snarkblock', 'alpaca'])
 parser.add_argument('--stage', default='all', choices=['all', 'sync', 'auth'])
-parser.add_argument('--syncs', type=int, default=int(os.environ.get('ALPACA_BLOCKLIST_SIZE', '9408')), help='ALPACA block count (default: %(default)s)')
+parser.add_argument('--syncs', type=int, default=int(os.environ.get('ALPACA_BLOCKLIST_SIZE', '6508')), help='ALPACA block count (default: %(default)s)')
 parser.add_argument('--trials', type=int, default=int(os.environ.get('BENCH_TRIALS', '1')), help='trials per measurement (default: %(default)s)')
 parser.add_argument('--analyze', type=Path, help='reanalyze a saved measurement directory')
 parser.add_argument('--serial', help='ADB device serial')

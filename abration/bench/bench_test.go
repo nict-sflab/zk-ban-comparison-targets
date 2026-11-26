@@ -24,7 +24,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const T = 9408 / abr.RevocationsPerProof
+const T = 6508 / abr.RevocationsPerProof
 
 func BenchmarkSync(b *testing.B) {
 	b.StopTimer()

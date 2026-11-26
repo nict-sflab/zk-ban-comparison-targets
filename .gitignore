@@ -24,13 +24,13 @@ target
 # Added by cargo
 
 /target
-alpaca/GENS
-alpaca/IVC_P
-alpaca/IVC_PRECOMPUTE
-alpaca/IVC_R1CS
-alpaca/INSTANCE
-alpaca/IVC_V
-alpaca/P
-alpaca/V
+/alpaca/GENS
+/alpaca/IVC_P
+/alpaca/IVC_PRECOMPUTE
+/alpaca/IVC_R1CS
+/alpaca/INSTANCE
+/alpaca/IVC_V
+/alpaca/P
+/alpaca/V
 
 /power/results/

@@ -63,7 +63,6 @@ index cd6407a..09f3e85 100644
              std::borrow::Cow::Borrowed(self.full_ref())
          } else {
 diff --git a/Cargo.lock b/Cargo.lock
-index fea5ab6..4b40054 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -1,6 +1,6 @@
@@ -74,7 +73,7 @@ index fea5ab6..4b40054 100644
 
  [[package]]
  name = "addchain"
-@@ -69,6 +69,7 @@ dependencies = [
+@@ -69,6 +69,7 @@
   "group",
   "hex",
   "lazy_static",
@@ -82,11 +81,18 @@ index fea5ab6..4b40054 100644
   "log",
   "neptune",
   "nova-snark",
+@@ -80,6 +81,7 @@
+  "rug",
+  "serde",
+  "serde_json",
++ "sha2",
+  "spartan",
+  "thiserror",
+ ]
 diff --git a/Cargo.toml b/Cargo.toml
-index ad56123..254ba89 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -34,6 +34,12 @@ bincode = { version = "1.3.3", default-features = false }
+@@ -34,6 +34,13 @@
  lazy_static = { version = "1.5.0" }
  flate2 = "1.0.34"
 
@@ -95,15 +101,15 @@ index ad56123..254ba89 100644
 +
 +[dev-dependencies]
 +libc = "0.2"
++sha2 = "0.10"
 +
  [features]
  abomonation = []
 
 diff --git a/examples/example.rs b/examples/example.rs
-index dab98f3..adba480 100644
 --- a/examples/example.rs
 +++ b/examples/example.rs
-@@ -1,121 +1,227 @@
+@@ -1,121 +1,287 @@
 -use std::collections::HashMap;
 -use std::fs::OpenOptions;
 -use std::io::Write;
@@ -119,22 +125,20 @@ index dab98f3..adba480 100644
  use nova_snark::spartan::snark::RelaxedR1CSSNARK;
 -use alpaca::traits::blocklist::AnonymousBlocklistingScheme;
 -use alpaca::{BlocklistingScheme, PallasCurve, PastaCurve, VestaCurve};
-+use std::collections::HashMap;
-+use std::fs::{self, File, OpenOptions};
-+use std::io::{BufReader, BufWriter, Write};
-+use std::time::Instant;
-+use std::{env, path::PathBuf};
-
+-
 -pub const USYNC_TIMER_FILE: &str = "usync_time.txt";
 -pub const USYNC_SIZE_FILE: &str = "usync_size.txt";
 -pub const AUTH_TIMER_FILE: &str = "auth_time.txt";
 -pub const AUTH_SIZE_FILE: &str = "auth_size.txt";
++use sha2::{Digest, Sha256};
++use std::collections::HashMap;
++use std::fs::{self, File, OpenOptions};
++use std::io::{self, BufReader, BufWriter, Write};
++use std::time::Instant;
++use std::{env, path::PathBuf};
++
  pub const VER_TIMER_FILE: &str = "ver_time.txt";
 
--fn main() {
--    let mut size_vector = Vec::new();
--    for i in 1..2 {
--        size_vector.push(2_i32.pow(i));
 +type Scheme = BlocklistingScheme<
 +    PallasCurve,
 +    VestaCurve,
@@ -154,6 +158,14 @@ index dab98f3..adba480 100644
 +    <Scheme as AnonymousBlocklistingScheme>::SecretKey,
 +    <Scheme as AnonymousBlocklistingScheme>::VerificationKey,
 +    <Scheme as AnonymousBlocklistingScheme>::VerifierKey,
++);
++
++type SyncState = (
++    <Scheme as AnonymousBlocklistingScheme>::Blocklist,
++    <Scheme as AnonymousBlocklistingScheme>::BanOverSignatures,
++    <Scheme as AnonymousBlocklistingScheme>::Cred,
++    Option<<Scheme as AnonymousBlocklistingScheme>::UpdatableSyncProof>,
++    Option<<Scheme as AnonymousBlocklistingScheme>::UpdatableSyncStatus>,
 +);
 +
 +fn measure<T>(mut operation: impl FnMut() -> T) -> T {
@@ -177,14 +189,21 @@ index dab98f3..adba480 100644
 +    let mut result = operation();
 +    for _ in 1..trials {
 +        result = operation();
-     }
--    experiment_with_blocklist_size(size_vector);
++    }
 +    let end = boottime();
 +    println!("pid={} clock=CLOCK_BOOTTIME start_ns={start} end_ns={end} iterations=1 trials={trials} latency_s={:.9}",
 +        std::process::id(), (end - start) as f64 / 1e9 / trials as f64);
 +    result
- }
-
++}
++
+ fn main() {
+-    let mut size_vector = Vec::new();
+-    for i in 1..2 {
+-        size_vector.push(2_i32.pow(i));
+-    }
+-    experiment_with_blocklist_size(size_vector);
+-}
+-
 -fn experiment_with_blocklist_size(sizes: Vec<i32>) {
 -    let scheme = BlocklistingScheme::<
 -        PallasCurve,
@@ -196,7 +215,6 @@ index dab98f3..adba480 100644
 -    >::new();
 -    let (pp, pk_sp, pk_id, pk_r, pk_zksnark, sk_sp, sk_id, vk_r, vk_zksnark)
 -        = scheme.setup().unwrap();
-+fn main() {
 +    let phase = env::args()
 +        .nth(1)
 +        .expect("usage: example <setup|verify|prove|sync|auth> [key_dir]");
@@ -233,33 +251,19 @@ index dab98f3..adba480 100644
      let public_keys = (&pk_sp, &pk_id, &pk_r, &pk_zksnark);
      println!("Set up complete");
 
-     // set blocklist and ban_over_signatures map
-     let mut blocklist = scheme.initialize_blocklist().unwrap();
+-    // set blocklist and ban_over_signatures map
+-    let mut blocklist = scheme.initialize_blocklist().unwrap();
 -    let mut ban_over_signatures = HashMap::new();
-+    let ban_over_signatures = HashMap::new();
-     println!("Initialized blocklist");
-
-     // set a blocked user
+-    println!("Initialized blocklist");
+-
+-    // set a blocked user
 -    let (block_k, block_r_com, block_com_k) =
 -        scheme.register_user1().unwrap();
 -    let (block_cold_start_block, sign_start) =
 -        scheme.register_idp(sk_id.clone(), block_com_k.clone(), blocklist.clone()).unwrap();
 -    let malicious_cred = scheme.register_user2(block_k, block_r_com, &block_com_k, &block_cold_start_block, sign_start.clone()).unwrap();
-+    let (block_k, block_r_com, block_com_k) = scheme.register_user1().unwrap();
-+    let (block_cold_start_block, sign_start) = scheme
-+        .register_idp(sk_id.clone(), block_com_k.clone(), blocklist.clone())
-+        .unwrap();
-+    let malicious_cred = scheme
-+        .register_user2(
-+            block_k,
-+            block_r_com,
-+            &block_com_k,
-+            &block_cold_start_block,
-+            sign_start.clone(),
-+        )
-+        .unwrap();
-
-     // set an honest user
+-
+-    // set an honest user
 -    let (honest_k, honest_r_com, honest_com_k) =
 -        scheme.register_user1().unwrap();
 -    let (honest_cold_start_block, sign_start) =
@@ -273,20 +277,7 @@ index dab98f3..adba480 100644
 -            let token = scheme.extract_token(&malicious_cred, &msg).unwrap();
 -            blocklist = scheme.add_token_to_blocklist(&token, &mut blocklist).unwrap().clone();
 -        }
-+    let (honest_k, honest_r_com, honest_com_k) = scheme.register_user1().unwrap();
-+    let (honest_cold_start_block, sign_start) = scheme
-+        .register_idp(sk_id.clone(), honest_com_k.clone(), blocklist.clone())
-+        .unwrap();
-+    let honest_cred = scheme
-+        .register_user2(
-+            honest_k,
-+            honest_r_com,
-+            &honest_com_k,
-+            &honest_cold_start_block,
-+            sign_start.clone(),
-+        )
-+        .unwrap();
-
+-
 -        // for experiment
 -        let mut usync_timer_file = OpenOptions::new().append(true).create(true).open(USYNC_TIMER_FILE).expect("cannot open the file");
 -        let mut usync_size_file = OpenOptions::new().append(true).create(true).open(USYNC_SIZE_FILE).expect("cannot open the file");
@@ -305,49 +296,157 @@ index dab98f3..adba480 100644
 -            blocklist.len(), usync_proof_encoded.len()
 -        );
 -        usync_size_file.write(size_data.as_bytes()).expect("failed to write to the file");
-+    // block for n times
-+    while blocklist.len() < blocklist_size {
-+        let msg = <<PallasCurve as PastaCurve>::Scalar>::random(rand::thread_rng());
-+        let token = scheme.extract_token(&malicious_cred, &msg).unwrap();
-+        scheme
-+            .add_token_to_blocklist(&token, &mut blocklist)
-+            .unwrap();
-+    }
-
+-
 -        let len = blocklist.len();
 -        let last_block = blocklist[len - 1].clone();
 -        let last_prev_block = if len - 1 > 0 { Some(&blocklist[len - 2]) } else { None };
 -        let honest_user_msg = <<PallasCurve as PastaCurve>::Scalar>::random(rand::thread_rng());
 -        let honest_user_token = scheme.extract_token(&honest_cred, &honest_user_msg).unwrap();
-+    let synchronize = || {
-+        scheme
-+            .synchronize(
-+                &pp,
-+                &pk_id,
-+                &pk_sp,
-+                &blocklist,
-+                &ban_over_signatures,
-+                &honest_cred,
-+                None,
-+                None,
-+            )
-+            .unwrap()
-+    };
-+    let (usync_proof, usync_status) = if phase == "sync" || phase == "prove" {
-+        measure(synchronize)
-+    } else {
-+        synchronize()
-+    };
-+    if phase == "sync" {
-+        return;
-+    }
-
+-
 -        let auth_timer = Instant::now();
 -        let auth_proof =
 -            scheme.authorize_token(&pp, &honest_user_token, &honest_cred, public_keys, usync_proof, usync_status).unwrap();
 -        let mut auth_timer_file = OpenOptions::new().append(true).create(true).open(AUTH_TIMER_FILE).expect("cannot open the file");
 -        let auth_time_data = format!("{}, {:.2?} \n", len, auth_timer.elapsed().as_secs_f32());
 -        auth_timer_file.write(auth_time_data.as_bytes()).expect("failed to write to the file");
+-
+-        let mut auth_size_file = OpenOptions::new().append(true).create(true).open(AUTH_SIZE_FILE).expect("cannot open the file");
+-        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+-        bincode::serialize_into(&mut encoder, &auth_proof).unwrap();
+-        let auth_proof_encoded = encoder.finish().unwrap();
+-        let size_data = format!(
+-            "{}, {:?} bytes \n",
+-            blocklist.len(), auth_proof_encoded.len()
+-        );
+-        auth_size_file.write(size_data.as_bytes()).expect("failed to write to the file");
+-
+-        let digest = scheme.digest_blocklist(&blocklist).unwrap();
+-
+-        let mut ver_timer_file = OpenOptions::new().append(true).create(true).open(VER_TIMER_FILE).expect("cannot open the file");
+-        let ver_timer = Instant::now();
+-        let result = scheme.verify_auth_proof(&honest_user_token, &honest_user_msg, digest, &pk_id, &pk_sp, (&vk_r, &vk_zksnark), &auth_proof);
+-        assert!(result.is_ok());
+-        let ver_time_data = format!("{}, {:.2?} \n", len, ver_timer.elapsed().as_secs_f32());
+-        ver_timer_file.write(ver_time_data.as_bytes()).expect("failed to write to the file");
+-    }
++    let mut key_hash = Sha256::new();
++    for name in [
++        "setup.bin",
++        "P",
++        "V",
++        "GENS",
++        "INSTANCE",
++        "IVC_PRECOMPUTE",
++        "IVC_R1CS",
++    ] {
++        let mut file = File::open(name).unwrap();
++        key_hash.update(name.as_bytes());
++        key_hash.update(file.metadata().unwrap().len().to_le_bytes());
++        io::copy(&mut file, &mut key_hash).unwrap();
++    }
++    let cache_header = (1u32, <[u8; 32]>::from(key_hash.finalize()), blocklist_size);
++    let measure_sync = phase == "sync" || phase == "prove";
++    let cached: Option<SyncState> = if measure_sync {
++        None
++    } else {
++        File::open("sync-state.cache").ok().and_then(|file| {
++            let mut reader = BufReader::new(file);
++            let header: (u32, [u8; 32], usize) = bincode::deserialize_from(&mut reader).ok()?;
++            if header != cache_header {
++                return None;
++            }
++            let state: SyncState = bincode::deserialize_from(reader).ok()?;
++            (state.0.len() == blocklist_size).then_some(state)
++        })
++    };
++    let (blocklist, _ban_over_signatures, honest_cred, usync_proof, usync_status) =
++        if let Some(state) = cached {
++            println!("ALPACA sync state loaded");
++            state
++        } else {
++            println!("ALPACA synchronizing");
++            // set blocklist and ban_over_signatures map
++            let mut blocklist = scheme.initialize_blocklist().unwrap();
++            let ban_over_signatures = HashMap::new();
++            println!("Initialized blocklist");
++
++            // set a blocked user
++            let (block_k, block_r_com, block_com_k) = scheme.register_user1().unwrap();
++            let (block_cold_start_block, sign_start) = scheme
++                .register_idp(sk_id.clone(), block_com_k.clone(), blocklist.clone())
++                .unwrap();
++            let malicious_cred = scheme
++                .register_user2(
++                    block_k,
++                    block_r_com,
++                    &block_com_k,
++                    &block_cold_start_block,
++                    sign_start.clone(),
++                )
++                .unwrap();
++
++            // set an honest user
++            let (honest_k, honest_r_com, honest_com_k) = scheme.register_user1().unwrap();
++            let (honest_cold_start_block, sign_start) = scheme
++                .register_idp(sk_id.clone(), honest_com_k.clone(), blocklist.clone())
++                .unwrap();
++            let honest_cred = scheme
++                .register_user2(
++                    honest_k,
++                    honest_r_com,
++                    &honest_com_k,
++                    &honest_cold_start_block,
++                    sign_start.clone(),
++                )
++                .unwrap();
++
++            // block for n times
++            while blocklist.len() < blocklist_size {
++                let msg = <<PallasCurve as PastaCurve>::Scalar>::random(rand::thread_rng());
++                let token = scheme.extract_token(&malicious_cred, &msg).unwrap();
++                scheme
++                    .add_token_to_blocklist(&token, &mut blocklist)
++                    .unwrap();
++            }
++
++            let synchronize = || {
++                scheme
++                    .synchronize(
++                        &pp,
++                        &pk_id,
++                        &pk_sp,
++                        &blocklist,
++                        &ban_over_signatures,
++                        &honest_cred,
++                        None,
++                        None,
++                    )
++                    .unwrap()
++            };
++            let (usync_proof, usync_status) = if measure_sync {
++                measure(synchronize)
++            } else {
++                synchronize()
++            };
++            let state = (
++                blocklist,
++                ban_over_signatures,
++                honest_cred,
++                usync_proof,
++                usync_status,
++            );
++            let mut writer = BufWriter::new(File::create("sync-state.cache.tmp").unwrap());
++            bincode::serialize_into(&mut writer, &cache_header).unwrap();
++            bincode::serialize_into(&mut writer, &state).unwrap();
++            writer.flush().unwrap();
++            fs::rename("sync-state.cache.tmp", "sync-state.cache").unwrap();
++            println!("ALPACA sync state saved");
++            state
++        };
++    if phase == "sync" {
++        return;
++    }
++
 +    let len = blocklist.len();
 +    let honest_user_msg = <<PallasCurve as PastaCurve>::Scalar>::random(rand::thread_rng());
 +    let honest_user_token = scheme
@@ -373,32 +472,15 @@ index dab98f3..adba480 100644
 +    if phase == "auth" || phase == "prove" {
 +        return;
 +    }
-
--        let mut auth_size_file = OpenOptions::new().append(true).create(true).open(AUTH_SIZE_FILE).expect("cannot open the file");
--        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
--        bincode::serialize_into(&mut encoder, &auth_proof).unwrap();
--        let auth_proof_encoded = encoder.finish().unwrap();
--        let size_data = format!(
--            "{}, {:?} bytes \n",
--            blocklist.len(), auth_proof_encoded.len()
--        );
--        auth_size_file.write(size_data.as_bytes()).expect("failed to write to the file");
++
 +    if phase == "verify" {
 +        let mut writer = BufWriter::new(File::create("signature.bin").unwrap());
 +        bincode::serialize_into(&mut writer, &auth_proof).unwrap();
 +        writer.flush().unwrap();
 +    }
-
--        let digest = scheme.digest_blocklist(&blocklist).unwrap();
++
 +    let digest = scheme.digest_blocklist(&blocklist).unwrap();
-
--        let mut ver_timer_file = OpenOptions::new().append(true).create(true).open(VER_TIMER_FILE).expect("cannot open the file");
--        let ver_timer = Instant::now();
--        let result = scheme.verify_auth_proof(&honest_user_token, &honest_user_msg, digest, &pk_id, &pk_sp, (&vk_r, &vk_zksnark), &auth_proof);
--        assert!(result.is_ok());
--        let ver_time_data = format!("{}, {:.2?} \n", len, ver_timer.elapsed().as_secs_f32());
--        ver_timer_file.write(ver_time_data.as_bytes()).expect("failed to write to the file");
--    }
++
 +    let mut ver_timer_file = OpenOptions::new()
 +        .append(true)
 +        .create(true)
@@ -426,13 +508,41 @@ index dab98f3..adba480 100644
 +    );
  }
 diff --git a/src/blocklist.rs b/src/blocklist.rs
-index 240a2bc..59fd154 100644
 --- a/src/blocklist.rs
 +++ b/src/blocklist.rs
-@@ -129,6 +129,26 @@ pub struct BlocklistingScheme<C1, C2, E1, E2, S1, S2> {
-     _p6: PhantomData<S2>,
+@@ -26,7 +26,7 @@
+ use crate::util::{DomainSeparator, rand_field, run_shell_script, root_abs_path};
+ use crate::proofs::relation_post::zksnark::ZkSnarkPost;
+
+-#[derive(Debug, Copy, Clone)]
++#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+ pub struct Cred<C, B, K, R, S> {
+     pub k: K,
+     pub randomness: R,
+@@ -47,7 +47,7 @@
+     }
  }
 
+-#[derive(Eq, PartialEq, Debug, Clone)]
++#[derive(Eq, PartialEq, Debug, Clone, Serialize, Deserialize)]
+ pub struct Block<H: PartialEq, F: PrimeField> {
+     pub(crate) nonce: F,
+     pub(crate) message_hash: H,
+@@ -90,7 +90,7 @@
+     com_k_i: C, // i = number of IVC iterations
+ }
+
+-#[derive(Debug, Clone)]
++#[derive(Debug, Clone, Serialize, Deserialize)]
+ pub struct UpdatableSyncStatus<R> {
+     i: usize,
+     r_i: R,
+@@ -127,6 +127,26 @@
+     _p4: PhantomData<E2>,
+     _p5: PhantomData<S1>,
+     _p6: PhantomData<S2>,
++}
++
 +impl<C1, C2, E1, E2, S1, S2> BlocklistingScheme<C1, C2, E1, E2, S1, S2> {
 +    pub fn from_preprocessed() -> Self {
 +        let relation_post_prover_data = read_prover_data("P").unwrap();
@@ -451,12 +561,10 @@ index 240a2bc..59fd154 100644
 +            _p6: PhantomData,
 +        }
 +    }
-+}
-+
+ }
+
  impl<C1, C2, E1, E2, S1, S2> AnonymousBlocklistingScheme for BlocklistingScheme<C1, C2, E1, E2, S1, S2>
- where
-     C1: PastaCurve,
-@@ -176,26 +196,11 @@ where
+@@ -176,26 +196,11 @@
          let args = vec![circ_path];
          run_shell_script(&*preprocess_sh_path, Some(args));
 
@@ -527,3 +635,24 @@ index e2e906c..5805bb1 100644
  }
  impl<F: PrimeField> R1CSAdapter<F> {
      /// Gets linear combinations
+diff --git a/src/signature.rs b/src/signature.rs
+--- a/src/signature.rs
++++ b/src/signature.rs
+@@ -1,6 +1,7 @@
+ use std::error::Error;
+ use core::ops::{Add, Mul};
+ use std::marker::PhantomData;
++use serde::{Deserialize, Serialize};
+ use crate::traits::signature::SignatureScheme;
+ use crate::poseidon::poseidon_hash;
+ use crate::util::{DomainSeparator, rand_field};
+@@ -10,7 +11,8 @@
+     _p: PhantomData<C>,
+ }
+
+-#[derive(Clone, Debug, PartialEq)]
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++#[serde(bound(serialize = "C::Point: Serialize", deserialize = "C::Point: Deserialize<'de>"))]
+ pub struct SchnorrSignature<C: PastaCurve> {
+     pub R: C::Point,
+     pub s: C::Scalar,

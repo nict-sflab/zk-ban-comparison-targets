@@ -17,7 +17,7 @@ for name in $targets; do
             classic/*)
                 CLASSIC_KEY_DIR="$key_dir" go -C abration test ./bench -run '^$' -bench '^BenchmarkSync$' -benchtime "${BENCH_TRIALS:-1}x" -timeout 0 ;;
             snarkblock/setup)
-                python3 snarkblock/cargo.py run --release --example chunk_setup -- "${SNARKBLOCK_CHUNK_SIZE:-92}" "$key_dir"
+                python3 snarkblock/cargo.py run --release --example chunk_setup -- "${SNARKBLOCK_CHUNK_SIZE:-90}" "$key_dir"
                 python3 snarkblock/cargo.py run --release --example chunk_setup -- "${SNARKBLOCK_HEAD_CHUNK_SIZE:-731}" "$key_dir" 1 ;;
             snarkblock/*)
                 SNARKBLOCK_KEY_DIR="$key_dir" python3 snarkblock/cargo.py bench --bench bench -- --sample-size 20 ;;

@@ -231,6 +231,7 @@ fn main() {
         .create(true)
         .open(VER_TIMER_FILE)
         .expect("cannot open the file");
+    let mut verify_s = 0.0;
     for _ in 0..5 {
         let ver_timer = Instant::now();
         let result = scheme.verify_auth_proof(
@@ -243,6 +244,7 @@ fn main() {
             &auth_proof,
         );
         let ver_elapsed = ver_timer.elapsed();
+        verify_s += ver_elapsed.as_secs_f64();
         let verified = result.unwrap();
         assert!(verified, "ALPACA proof verification failed");
         let ver_time_data = format!("{}, {:.4?} \n", len, ver_elapsed.as_secs_f64());
@@ -254,4 +256,5 @@ fn main() {
             ver_elapsed.as_secs_f64()
         );
     }
+    println!("iterations=1 trials=5 latency_s={:.9}", verify_s / 5.0);
 }

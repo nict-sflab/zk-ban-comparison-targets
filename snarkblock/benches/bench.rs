@@ -278,22 +278,26 @@ fn full_attestation(c: &mut Criterion) {
             .expect("couldn't save signature");
     }
 
+    let verify = || {
+        assert!(snarkblock_verifier
+            .verify(
+                vec![blocklist_head_com.clone()],
+                &blocklist_elem,
+                snarkblock_proof.clone(),
+            )
+            .unwrap());
+    };
+    if phase == "verify" {
+        measure(verify);
+        return;
+    }
+
     c.bench_function(
         &format!(
             "Verifying 1 SB proof [buf,nc={},cs={},np={}]",
             num_head_chunks, head_chunk_size, num_pubkeys
         ),
-        |b| {
-            b.iter(|| {
-                assert!(snarkblock_verifier
-                    .verify(
-                        vec![blocklist_head_com.clone()],
-                        &blocklist_elem,
-                        snarkblock_proof.clone(),
-                    )
-                    .unwrap());
-            })
-        },
+        |b| b.iter(verify),
     );
 }
 

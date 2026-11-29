@@ -233,12 +233,19 @@ func BenchmarkSync(b *testing.B) {
 		fmt.Printf("pid=%d clock=CLOCK_BOOTTIME start_ns=%d end_ns=%d iterations=1 trials=%d latency_s=%.9f\n", os.Getpid(), start, end, trials, float64(end-start)/1e9/float64(trials))
 	}
 	if phase == "all" || phase == "verify" {
+		var start, end int64
+		var trials int
 		b.Run("Verify", func(b *testing.B) {
+			start = boottime()
 			for i := 0; i < b.N; i++ {
 				if err := linkg16.Verify(linked, keys, known); err != nil {
 					b.Fatal(err)
 				}
 			}
+			end = boottime()
+			trials = b.N
+			b.StopTimer()
 		})
+		fmt.Printf("pid=%d clock=CLOCK_BOOTTIME start_ns=%d end_ns=%d iterations=1 trials=%d latency_s=%.9f\n", os.Getpid(), start, end, trials, float64(end-start)/1e9/float64(trials))
 	}
 }

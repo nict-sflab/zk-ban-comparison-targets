@@ -1,8 +1,11 @@
 #!/usr/bin/env xonsh
 import argparse
 import csv
+import json
 import os
 import re
+import shutil
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -35,6 +38,7 @@ parser.add_argument(
     default=int(os.environ.get('BENCH_TRIALS', '1')),
     help='trials per measurement (default: %(default)s)',
 )
+parser.add_argument('--allow-failure', action='store_true', help='save failed measurements and continue')
 args = parser.parse_args()
 if args.syncs < 1 or args.trials < 1:
     parser.error('--syncs and --trials must be positive')
@@ -45,7 +49,7 @@ $REVOKE_PER_DAY = str(args.syncs)
 stamp = datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d-%H%M%S-%f')
 
 if args.target == 'all':
-    targets = ['classic', 'snarkblock', 'alpaca']
+    targets = $BENCH_TARGETS.split()
 else:
     targets = [args.target.replace('classical', 'classic')]
 
@@ -54,18 +58,24 @@ if args.stage == 'all':
 else:
     stages = [args.stage]
 
-data_dir = root.parent / 'bench-data'
-scenario = 'twitch'
+data_dir = root.parent / $BENCH_DATA_DIR
+remote_data_dir = os.path.relpath(data_dir, root.parent)
+scenario = $BENCH_CASE
 
 for target in targets:
     for stage in stages:
         output = root / 'results' / f'{stamp}-{scenario}-{target}-{stage}'
         output.mkdir(parents=True)
         print(f'{target} {stage} results: {output}', flush=True)
+        log_path = data_dir / target / f'{stage}.log'
+        log_path.unlink(missing_ok=True)
+        memory_dir = data_dir / target / f'{stamp}-{stage}-memory'
 
         if stage in ['sync', 'auth']:
             command = [
                 'env',
+                f'BENCH_CASE={scenario}',
+                f'BENCH_DATA_DIR={remote_data_dir}',
                 f'REVOKE_PER_DAY={args.syncs}',
                 f'BENCH_TRIALS={args.trials}',
             ]
@@ -80,26 +90,45 @@ for target in targets:
                     if name in os.environ:
                         command.append(f'{name}={os.environ[name]}')
 
+            if scenario == 'tiktok':
+                command.extend(['python3', 'latency/memory.py', os.path.relpath(memory_dir, root.parent)])
             command.extend(['bash', 'bench.sh', stage, target])
-            sync-run --force --yes @(command)
+            command = ['sync-run', '--force', '--yes', *command]
         else:
-            bash bench.sh @(stage) @(target)
+            command = ['bash', 'bench.sh', stage, target]
 
-        log_path = data_dir / target / f'{stage}.log'
-        log = log_path.read_text()
+        with (output / 'runner.log').open('w') as runner_log:
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                       text=True, env=__xonsh__.env.detype())
+            for line in process.stdout:
+                print(line, end='', flush=True)
+                runner_log.write(line)
+                runner_log.flush()
+            exit_code = process.wait()
+
+        log = log_path.read_text() if log_path.is_file() else ''
         (output / 'benchmark.log').write_text(log)
+        memory = {}
+        if memory_dir.is_dir():
+            shutil.copytree(memory_dir, output / 'memory')
+            if (memory_dir / 'summary.json').is_file():
+                memory = json.loads((memory_dir / 'summary.json').read_text())
 
         markers = re.findall(r'\biterations=1 trials=(\d+) latency_s=([0-9.]+)\b', log)
-        if len(markers) != 1:
-            raise ValueError('Expected exactly one latency measurement marker')
-        trials, latency = markers[0]
+        status = 'failed' if exit_code else 'ok' if len(markers) == 1 else 'invalid_measurement'
+        trials, latency = markers[0] if status == 'ok' else (args.trials, None)
 
         summary = {
             'case': scenario,
             'revocations_per_day': args.syncs,
             'trials': int(trials),
-            'latency_s': float(latency),
+            'latency_s': float(latency) if latency is not None else '',
+            'status': status,
+            'exit_code': exit_code,
         }
+        if scenario == 'tiktok':
+            summary['max_rss_kb'] = memory.get('max_rss_kb')
+            summary['oom_kill_delta'] = memory.get('oom_kill_delta')
         summary_path = output / 'summary.csv'
         with summary_path.open('w', newline='') as file:
             writer = csv.DictWriter(file, fieldnames=summary)
@@ -107,3 +136,5 @@ for target in targets:
             writer.writerow(summary)
         print(f'summary: {summary_path}')
         print(summary)
+        if status != 'ok' and not args.allow_failure:
+            raise RuntimeError(f'{target} {stage}: {status}; see {output}')

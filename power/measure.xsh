@@ -47,12 +47,12 @@ if args.syncs < 1 or args.trials < 1:
     parser.error('--syncs and --trials must be positive')
 cd @(root.parent)
 stamp = datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d-%H%M%S-%f')
-targets = ['classic', 'snarkblock', 'alpaca'] if args.target == 'all' else [args.target.replace('classical', 'classic')]
+targets = $BENCH_TARGETS.split() if args.target == 'all' else [args.target.replace('classical', 'classic')]
 stages = ['sync', 'auth'] if args.stage == 'all' else [args.stage]
 for target in targets:
     for stage in stages:
         output = root / 'results' / f'{stamp}-{target}-{stage}'
-        command = f'REVOKE_PER_DAY={args.syncs} BENCH_TRIALS={args.trials} bash bench.sh {stage} {target}'
+        command = f'BENCH_CASE={$BENCH_CASE} BENCH_DATA_DIR={$BENCH_DATA_DIR} REVOKE_PER_DAY={args.syncs} BENCH_TRIALS={args.trials} bash bench.sh {stage} {target}'
         if target == 'snarkblock':
             for name in ['SNARKBLOCK_CHUNK_SIZE', 'SNARKBLOCK_NUM_CHUNKS', 'SNARKBLOCK_HEAD_CHUNK_SIZE', 'SNARKBLOCK_ENTRIES']:
                 if name in os.environ:

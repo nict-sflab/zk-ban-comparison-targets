@@ -244,6 +244,7 @@ fn main() {
         );
         let ver_elapsed = ver_timer.elapsed();
         let verified = result.unwrap();
+        assert!(verified, "ALPACA proof verification failed");
         let ver_time_data = format!("{}, {:.4?} \n", len, ver_elapsed.as_secs_f64());
         ver_timer_file
             .write_all(ver_time_data.as_bytes())

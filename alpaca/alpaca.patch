@@ -199,7 +199,7 @@ index 240a2bc..f94bd19 100644
 
      /// Setup the keys for the identity provider, the service provider, the zkSNARK scheme of
 diff --git a/src/proofs/relation_nova/ivc/f_circuit.rs b/src/proofs/relation_nova/ivc/f_circuit.rs
-index 5daa676..d5e9bc2 100644
+index 5daa676..6a12e3c 100644
 --- a/src/proofs/relation_nova/ivc/f_circuit.rs
 +++ b/src/proofs/relation_nova/ivc/f_circuit.rs
 @@ -17,7 +17,6 @@ use crate::traits::blocklist::AnonymousBlocklistingScheme;
@@ -210,6 +210,15 @@ index 5daa676..d5e9bc2 100644
 
  #[derive(Clone)]
  pub struct FCircuitW<F: PrimeField> {
+@@ -157,7 +156,7 @@ impl<F: PrimeField> StepCircuit<F> for FCircuit<F> {
+                     Ok(hash_of_b_j)
+                 }).unwrap()
+             } else {
+-                AllocatedNum::alloc(cs.namespace(|| format!("h_{}", self.w_i.b_j.clone().unwrap().i +  1)), || {
++                AllocatedNum::alloc(cs.namespace(|| format!("h_{}", self.w_i.j + 1)), || {
+                     Ok(self.z_i.h_j)
+                 }).unwrap()
+             };
 @@ -171,9 +170,8 @@ impl<F: PrimeField> StepCircuit<F> for FCircuit<F> {
 
  impl<F: PrimeField> FCircuit<F> {
@@ -221,6 +230,16 @@ index 5daa676..d5e9bc2 100644
 
          let linear_combinations = R1CSAdapter::<F>::linear_combinations(&values, cs, "relations".parse().unwrap());
 
+@@ -218,7 +216,8 @@ impl<F: PrimeField> FCircuit<F> {
+             .map(|(k, v)| In::new(k, v))
+             .collect();
+
+-        let pin_map = zok_input_map(inputs);
++        let mut pin_map = zok_input_map(inputs);
++        pin_map.insert("rerandomize".into(), Value::Bool(self.w_i.b_j.is_none()));
+
+         pin_map
+     }
 diff --git a/src/proofs/relation_nova/ivc/r1cs_adapter.rs b/src/proofs/relation_nova/ivc/r1cs_adapter.rs
 index e2e906c..5805bb1 100644
 --- a/src/proofs/relation_nova/ivc/r1cs_adapter.rs
@@ -263,3 +282,38 @@ index 197bf06..f66dd2c 100644
  pub struct SchnorrSignature<C: PastaCurve> {
      pub R: C::Point,
      pub s: C::Scalar,
+diff --git a/examples/example.rs b/examples/example.rs
+index dab98f3..a88e699 100644
+--- a/examples/example.rs
++++ b/examples/example.rs
+@@ -114,7 +114,7 @@ fn experiment_with_blocklist_size(sizes: Vec<i32>) {
+         let mut ver_timer_file = OpenOptions::new().append(true).create(true).open(VER_TIMER_FILE).expect("cannot open the file");
+         let ver_timer = Instant::now();
+         let result = scheme.verify_auth_proof(&honest_user_token, &honest_user_msg, digest, &pk_id, &pk_sp, (&vk_r, &vk_zksnark), &auth_proof);
+-        assert!(result.is_ok());
++        assert!(result.unwrap());
+         let ver_time_data = format!("{}, {:.2?} \n", len, ver_timer.elapsed().as_secs_f32());
+         ver_timer_file.write(ver_time_data.as_bytes()).expect("failed to write to the file");
+     }
+diff --git a/circ-alpaca/alpaca/relations/function_f.zok b/circ-alpaca/alpaca/relations/function_f.zok
+index c84e320..04201ea 100644
+--- a/circ-alpaca/alpaca/relations/function_f.zok
++++ b/circ-alpaca/alpaca/relations/function_f.zok
+@@ -76,7 +76,7 @@ def verify_sign_ban_over(field pk_sp_x, field pk_sp_y, field sign_R_x, field sig
+     return result
+
+
+-def main(private field com_k, private field k, private field r_com, private field pk_id_x, private field pk_id_y, private field sign_start_R_x, private field sign_start_R_y, private field sign_start_s, private field b_start_nonce, private field b_start_tag, private field b_start_h, private field h_j, private field b_j_minus_1_nonce, private field b_j_minus_1_message_hash, private field b_j_minus_1_tag, private field b_j_minus_1_h, private field com_k_i, private field r_i, private field b_j_nonce, private field b_j_message_hash, private field b_j_tag, private field b_j_h, private field pk_sp_x, private field pk_sp_y, private field sign_ban_over_r_x, private field sign_ban_over_r_y, private field sign_ban_over_s) -> field:
++def main(private field com_k, private field k, private field r_com, private field pk_id_x, private field pk_id_y, private field sign_start_R_x, private field sign_start_R_y, private field sign_start_s, private field b_start_nonce, private field b_start_tag, private field b_start_h, private field h_j, private field b_j_minus_1_nonce, private field b_j_minus_1_message_hash, private field b_j_minus_1_tag, private field b_j_minus_1_h, private field com_k_i, private field r_i, private field b_j_nonce, private field b_j_message_hash, private field b_j_tag, private field b_j_h, private field pk_sp_x, private field pk_sp_y, private field sign_ban_over_r_x, private field sign_ban_over_r_y, private field sign_ban_over_s, private bool rerandomize) -> field:
+   field com_k_output = generate_commitment(com_k, r_com, k)
+   field verify_sign_start_result = verify_sign_start(pk_id_x, pk_id_y, sign_start_R_x, sign_start_R_y, sign_start_s, com_k, b_start_nonce, b_start_tag, b_start_h)
+
+@@ -86,7 +86,7 @@ def main(private field com_k, private field k, private field r_com, private fiel
+
+   field check_non_cold_start_result = if b_start_h == b_j_h then 0 else (if b_j_tag != generate_prf(k, b_j_nonce, b_j_message_hash) then generate_commitment(com_k_i, r_i, k) - com_k_i + generate_hash(b_j_minus_1_nonce, b_j_minus_1_message_hash, b_j_minus_1_tag, b_j_minus_1_h) - h_j else generate_commitment(com_k_i, r_i, k) - com_k_i + generate_hash(b_j_minus_1_nonce, b_j_minus_1_message_hash, b_j_minus_1_tag, b_j_minus_1_h) - h_j + verify_sign_ban_over(pk_sp_x, pk_sp_y, sign_ban_over_r_x, sign_ban_over_r_y, sign_ban_over_s, b_j_nonce, b_j_message_hash, b_j_tag, b_j_h) - 1 fi) fi
+
+-  field result = check_cred_result + check_non_cold_start_result
++  field result = check_cred_result + (if rerandomize then generate_commitment(com_k_i, r_i, k) - com_k_i else check_non_cold_start_result fi)
+
+   assert(result == 0)
+   return result

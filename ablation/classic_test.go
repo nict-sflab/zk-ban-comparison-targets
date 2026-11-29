@@ -1,11 +1,11 @@
-package abration_test
+package ablation_test
 
 import (
 	"fmt"
 	"math/big"
 	"testing"
 
-	abr "github.com/akakou/zk-ban-comparisons/abration"
+	abr "github.com/akakou/zk-ban-comparisons/ablation"
 	"github.com/akakou/zk-ban/snark"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
 	"github.com/consensys/gnark/frontend"

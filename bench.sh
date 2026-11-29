@@ -16,7 +16,7 @@ for name in $targets; do
             */size)
                 xonsh size/measure.xsh "$name" ;;
             classic/*)
-                CLASSIC_KEY_DIR="$key_dir" go -C abration test ./bench -run '^$' -bench '^BenchmarkSync$' -benchtime "${BENCH_TRIALS:-1}x" -timeout 0 ;;
+                CLASSIC_KEY_DIR="$key_dir" go -C ablation test ./bench -run '^$' -bench '^BenchmarkSync$' -benchtime "${BENCH_TRIALS:-1}x" -timeout 0 ;;
             snarkblock/setup)
                 python3 snarkblock/cargo.py run --release --example chunk_setup -- "${SNARKBLOCK_CHUNK_SIZE:-90}" "$key_dir"
                 python3 snarkblock/cargo.py run --release --example chunk_setup -- "${SNARKBLOCK_HEAD_CHUNK_SIZE:-731}" "$key_dir" 1 ;;

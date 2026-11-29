@@ -13,7 +13,7 @@ import (
 
 	"linkg16"
 
-	abr "github.com/akakou/zk-ban-comparisons/abration"
+	abr "github.com/akakou/zk-ban-comparisons/ablation"
 	"github.com/akakou/zk-ban/snark"
 	bls381 "github.com/consensys/gnark-crypto/ecc/bls12-381"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"

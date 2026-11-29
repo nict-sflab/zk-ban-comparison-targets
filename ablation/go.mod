@@ -1,4 +1,4 @@
-module github.com/akakou/zk-ban-comparisons/abration
+module github.com/akakou/zk-ban-comparisons/ablation
 
 go 1.26.8
 

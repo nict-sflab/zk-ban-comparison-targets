@@ -1,4 +1,4 @@
-package abration
+package ablation
 
 import (
 	"github.com/akakou/zk-ban/snark"

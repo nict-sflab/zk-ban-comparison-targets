@@ -42,11 +42,7 @@ type SyncState = (
     Option<<Scheme as AnonymousBlocklistingScheme>::UpdatableSyncStatus>,
 );
 
-fn measure<T>(mut operation: impl FnMut() -> T) -> T {
-    let trials = env::var("BENCH_TRIALS")
-        .unwrap_or_else(|_| "1".into())
-        .parse::<usize>()
-        .expect("invalid BENCH_TRIALS");
+fn measure<T>(trials: usize, mut operation: impl FnMut() -> T) -> T {
     assert!(trials > 0);
     let boottime = || {
         let mut ts = libc::timespec {
@@ -181,7 +177,7 @@ fn main() {
                 .unwrap()
         };
         let (usync_proof, usync_status) = if measure_sync {
-            measure(synchronize)
+            measure(1, synchronize)
         } else {
             synchronize()
         };
@@ -221,7 +217,7 @@ fn main() {
             .unwrap()
     };
     if phase == "auth" || phase == "prove" {
-        measure(authorize);
+        measure(5, authorize);
         return;
     }
 
@@ -235,24 +231,26 @@ fn main() {
         .create(true)
         .open(VER_TIMER_FILE)
         .expect("cannot open the file");
-    let ver_timer = Instant::now();
-    let result = scheme.verify_auth_proof(
-        &honest_user_token,
-        &honest_user_msg,
-        digest,
-        &pk_id,
-        &pk_sp,
-        (&vk_r, &vk_zksnark),
-        &auth_proof,
-    );
-    let ver_elapsed = ver_timer.elapsed();
-    let verified = result.unwrap();
-    let ver_time_data = format!("{}, {:.4?} \n", len, ver_elapsed.as_secs_f64());
-    ver_timer_file
-        .write_all(ver_time_data.as_bytes())
-        .expect("failed to write to the file");
-    println!(
-        "ALPACA verify_s={:.6} verified={verified}",
-        ver_elapsed.as_secs_f64()
-    );
+    for _ in 0..5 {
+        let ver_timer = Instant::now();
+        let result = scheme.verify_auth_proof(
+            &honest_user_token,
+            &honest_user_msg,
+            digest,
+            &pk_id,
+            &pk_sp,
+            (&vk_r, &vk_zksnark),
+            &auth_proof,
+        );
+        let ver_elapsed = ver_timer.elapsed();
+        let verified = result.unwrap();
+        let ver_time_data = format!("{}, {:.4?} \n", len, ver_elapsed.as_secs_f64());
+        ver_timer_file
+            .write_all(ver_time_data.as_bytes())
+            .expect("failed to write to the file");
+        println!(
+            "ALPACA verify_s={:.6} verified={verified}",
+            ver_elapsed.as_secs_f64()
+        );
+    }
 }

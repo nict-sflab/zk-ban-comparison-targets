@@ -15,4 +15,5 @@ source-bash bench.env
 $REVOKE_PER_DAY = $TIKTOK_REVOKE_PER_DAY
 $BENCH_DATA_DIR = 'bench-data/tiktok'
 bash bench.sh setup
+xonsh latency/measure.xsh --stage verify
 xonsh latency/measure.xsh --stage auth --allow-failure

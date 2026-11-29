@@ -140,7 +140,9 @@ fn full_attestation(c: &mut Criterion) {
     let blocklist_head_chunk = Chunk::gen_with_size(&mut rng, head_chunk_size);
 
     let key_dir = env::var_os("SNARKBLOCK_KEY_DIR").map(PathBuf::from);
-    let (iwf_pk, iwf_vk) = if let Some(key_dir) = &key_dir {
+    let stored_keys = key_dir.as_ref().filter(|_| phase != "verify");
+    eprintln!("SNARKBlock {phase}: preparing keys for {entries} entries, {num_head_chunks} head chunks");
+    let (iwf_pk, iwf_vk) = if let Some(key_dir) = stored_keys {
         (
             load_key(key_dir, &format!("iwf-{num_pubkeys}.pk")),
             load_key(key_dir, &format!("iwf-{num_pubkeys}.vk")),
@@ -148,7 +150,7 @@ fn full_attestation(c: &mut Criterion) {
     } else {
         issuance_and_wf_setup(&mut rng, num_pubkeys)
     };
-    let (agg_iwf_pk, agg_iwf_vk) = if let Some(key_dir) = &key_dir {
+    let (agg_iwf_pk, agg_iwf_vk) = if let Some(key_dir) = stored_keys {
         (
             load_key(key_dir, "agg-iwf.pk"),
             load_key(key_dir, "agg-iwf.vk"),
@@ -156,7 +158,7 @@ fn full_attestation(c: &mut Criterion) {
     } else {
         agg_iwf_setup(&mut rng)
     };
-    let (head_chunk_pk, head_chunk_vk) = if let Some(key_dir) = &key_dir {
+    let (head_chunk_pk, head_chunk_vk) = if let Some(key_dir) = stored_keys {
         (
             load_key(key_dir, &format!("chunk-{head_chunk_size}.pk")),
             load_key(key_dir, &format!("chunk-{head_chunk_size}.vk")),
@@ -164,7 +166,7 @@ fn full_attestation(c: &mut Criterion) {
     } else {
         chunk_setup(&mut rng, head_chunk_size)
     };
-    let (agg_head_chunk_pk, agg_head_chunk_vk) = if let Some(key_dir) = &key_dir {
+    let (agg_head_chunk_pk, agg_head_chunk_vk) = if let Some(key_dir) = stored_keys {
         (
             load_key(key_dir, &format!("agg-chunk-{num_head_chunks}.pk")),
             load_key(key_dir, &format!("agg-chunk-{num_head_chunks}.vk")),
@@ -172,6 +174,7 @@ fn full_attestation(c: &mut Criterion) {
     } else {
         agg_chunk_setup(&mut rng, num_head_chunks)
     };
+    eprintln!("SNARKBlock {phase}: keys ready");
 
     let iwf_prover = IssuanceAndWfProver {
         priv_id,
@@ -221,6 +224,7 @@ fn full_attestation(c: &mut Criterion) {
 
     let blocklist_head_com =
         BlocklistCom::from_prepared_chunks(&mut prepared_head_chunks, &agg_head_chunk_pk);
+    eprintln!("SNARKBlock {phase}: blocklist commitment ready");
 
     let mut head_chunk_proofs: Vec<ChunkProof> = {
         let proof = rayon::ThreadPoolBuilder::new()
@@ -288,6 +292,7 @@ fn full_attestation(c: &mut Criterion) {
             .unwrap());
     };
     if phase == "verify" {
+        eprintln!("SNARKBlock verify: proof ready; starting verification");
         measure(verify);
         return;
     }

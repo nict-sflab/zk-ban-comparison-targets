@@ -24,7 +24,7 @@ for name in $targets; do
                 SNARKBLOCK_KEY_DIR="$key_dir" python3 snarkblock/cargo.py bench --bench bench -- --sample-size 20 ;;
             alpaca/*)
                 cd alpaca/alpaca
-                cargo run --release --example example -- "$BENCH_PHASE" "$key_dir" ;;
+                cargo run --release --example bench -- "$BENCH_PHASE" "$key_dir" ;;
             *) exit 2 ;;
         esac
     ) 2>&1 | tee "$key_dir/$BENCH_PHASE.log"

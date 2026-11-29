@@ -1,8 +1,0 @@
-classic: verify
-goos: linux
-goarch: amd64
-pkg: github.com/akakou/zk-ban-comparisons/ablation/bench
-cpu: Intel(R) Core(TM) i9-14900
-BenchmarkSync/Verify-32         	       1	1730284599 ns/op
-PASS
-ok  	github.com/akakou/zk-ban-comparisons/ablation/bench	12.297s

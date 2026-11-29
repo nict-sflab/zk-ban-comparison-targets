@@ -45,7 +45,7 @@ $REVOKE_PER_DAY = str(args.syncs)
 stamp = datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d-%H%M%S-%f')
 
 if args.target == 'all':
-    targets = $BENCH_TARGETS.split()
+    targets = ['classic', 'snarkblock', 'alpaca']
 else:
     targets = [args.target.replace('classical', 'classic')]
 
@@ -54,9 +54,8 @@ if args.stage == 'all':
 else:
     stages = [args.stage]
 
-data_dir = root.parent / $BENCH_DATA_DIR
-remote_data_dir = os.path.relpath(data_dir, root.parent)
-scenario = $BENCH_CASE
+data_dir = root.parent / 'bench-data'
+scenario = 'twitch'
 
 for target in targets:
     for stage in stages:
@@ -67,8 +66,6 @@ for target in targets:
         if stage in ['sync', 'auth']:
             command = [
                 'env',
-                f'BENCH_CASE={scenario}',
-                f'BENCH_DATA_DIR={remote_data_dir}',
                 f'REVOKE_PER_DAY={args.syncs}',
                 f'BENCH_TRIALS={args.trials}',
             ]

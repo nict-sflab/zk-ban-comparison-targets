@@ -1,7 +1,0 @@
-kind,name,bytes
-storage,sync.pk,10726601
-storage,sync.r1cs,3374156
-storage,sync.vk,9180
-storage,total,14109937
-signature,binary,23088
-signature,zlib,23104

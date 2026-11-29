@@ -2,17 +2,16 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source bench.env
-[[ "$BENCH_DATA_DIR" = /* ]] || BENCH_DATA_DIR="$PWD/$BENCH_DATA_DIR"
 export BENCH_PHASE=${1:?usage: bench.sh <setup|verify|prove|sync|auth|size> [target]}
 [[ "$BENCH_PHASE" != setup ]] || export BENCH_TRIALS=1
 targets=${2:-all}
-[[ "$targets" != all ]] || targets="$BENCH_TARGETS"
+[[ "$targets" != all ]] || targets="classic snarkblock alpaca"
 
 for name in $targets; do
-    key_dir="$BENCH_DATA_DIR/$name"
+    key_dir="$PWD/bench-data/$name"
     mkdir -p "$key_dir"
     (
-        echo "$BENCH_CASE $name: $BENCH_PHASE"
+        echo "$name: $BENCH_PHASE"
         case "$name/$BENCH_PHASE" in
             */size)
                 xonsh size/measure.xsh "$name" ;;

@@ -145,9 +145,21 @@ func BenchmarkSync(b *testing.B) {
 		}
 		return proofs, nil
 	}
-	proofs, err := prove()
-	if err != nil {
-		b.Fatal(err)
+	var proofs []*blsGroth16.Proof
+	if phase == "auth" || phase == "verify" {
+		proof, err := groth16.Prove(ccs, pk, w)
+		if err != nil {
+			b.Fatal(err)
+		}
+		proofs = make([]*blsGroth16.Proof, proofCount)
+		for i := range proofs {
+			proofs[i] = proof.(*blsGroth16.Proof)
+		}
+	} else {
+		proofs, err = prove()
+		if err != nil {
+			b.Fatal(err)
+		}
 	}
 	keys := make([]*blsGroth16.VerifyingKey, proofCount)
 	known := make([][]fr.Element, proofCount)

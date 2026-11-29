@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -24,14 +25,17 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const T = 6508 / abr.RevocationsPerProof
-
 func BenchmarkSync(b *testing.B) {
 	b.StopTimer()
 	phase := os.Getenv("BENCH_PHASE")
 	if phase == "" {
 		phase = "all"
 	}
+	revocations, err := strconv.Atoi(os.Getenv("REVOKE_PER_DAY"))
+	if err != nil || revocations < 2*abr.RevocationsPerProof {
+		b.Fatalf("REVOKE_PER_DAY must be at least %d", 2*abr.RevocationsPerProof)
+	}
+	proofCount := revocations / abr.RevocationsPerProof
 
 	keyDir := os.Getenv("CLASSIC_KEY_DIR")
 	ccs := new(blsCS.R1CS)
@@ -116,14 +120,14 @@ func BenchmarkSync(b *testing.B) {
 	// Match zk-ban's SyncProves worker count and scheduling.
 	parallelism := min(8, max(1, runtime.GOMAXPROCS(0)/2))
 	prove := func() ([]*blsGroth16.Proof, error) {
-		proofs := make([]*blsGroth16.Proof, T)
-		proofErrors := make([]error, T)
+		proofs := make([]*blsGroth16.Proof, proofCount)
+		proofErrors := make([]error, proofCount)
 		var wg sync.WaitGroup
-		for worker := 0; worker < min(parallelism, T); worker++ {
+		for worker := 0; worker < min(parallelism, proofCount); worker++ {
 			wg.Add(1)
 			go func(worker int) {
 				defer wg.Done()
-				for i := worker; i < T; i += parallelism {
+				for i := worker; i < proofCount; i += parallelism {
 					proof, err := groth16.Prove(ccs, pk, w)
 					if err != nil {
 						proofErrors[i] = err
@@ -145,8 +149,8 @@ func BenchmarkSync(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	keys := make([]*blsGroth16.VerifyingKey, T)
-	known := make([][]fr.Element, T)
+	keys := make([]*blsGroth16.VerifyingKey, proofCount)
+	known := make([][]fr.Element, proofCount)
 	for i := range proofs {
 		keys[i] = vk
 		// The verifier receives only Tag/Nym values, without SecretKey.
@@ -189,9 +193,9 @@ func BenchmarkSync(b *testing.B) {
 		var start, end int64
 		var trials int
 		b.Run("Prove", func(b *testing.B) {
-			b.ReportMetric(T, "proofs/op")
-			b.ReportMetric(T*abr.RevocationsPerProof, "entries/op")
-			b.ReportMetric(float64(min(parallelism, T)), "workers")
+			b.ReportMetric(float64(proofCount), "proofs/op")
+			b.ReportMetric(float64(proofCount*abr.RevocationsPerProof), "entries/op")
+			b.ReportMetric(float64(min(parallelism, proofCount)), "workers")
 			start = boottime()
 			for i := 0; i < b.N; i++ {
 				_, err := prove()

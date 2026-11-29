@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+source bench.env
 export BENCH_PHASE=${1:?usage: bench.sh <setup|verify|prove|sync|auth|size> [target]}
 [[ "$BENCH_PHASE" != setup ]] || export BENCH_TRIALS=1
 targets=${2:-all}

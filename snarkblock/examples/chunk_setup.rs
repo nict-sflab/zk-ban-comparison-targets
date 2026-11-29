@@ -1,3 +1,4 @@
+use bench_snarkblock::revoke_per_day;
 use snarkblock::ark_serialize::CanonicalSerialize;
 use snarkblock::rand::{rngs::StdRng, SeedableRng};
 use snarkblock::{agg_chunk_setup, agg_iwf_setup, chunk_setup, issuance_and_wf_setup};
@@ -47,7 +48,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         writer.flush()?;
 
         let entries = env::var("SNARKBLOCK_ENTRIES")
-            .unwrap_or_else(|_| "3348875".into())
+            .unwrap_or_else(|_| (revoke_per_day() * 365).to_string())
             .parse::<usize>()?;
         let num_chunks = (entries.div_ceil(chunk_size) + 2)
             .next_power_of_two()

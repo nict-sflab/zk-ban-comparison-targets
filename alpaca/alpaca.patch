@@ -243,8 +243,8 @@ diff --git a/examples/example.rs b/examples/example.rs
 +    let scheme = Scheme::from_preprocessed();
 +    let (pp, pk_sp, pk_id, pk_r, pk_zksnark, _sk_sp, sk_id, vk_r, vk_zksnark): Setup =
 +        bincode::deserialize_from(BufReader::new(File::open("setup.bin").unwrap())).unwrap();
-+    let blocklist_size: usize = env::var("ALPACA_BLOCKLIST_SIZE")
-+        .unwrap_or_else(|_| "9408".into())
++    let blocklist_size: usize = env::var("REVOKE_PER_DAY")
++        .expect("REVOKE_PER_DAY must be set")
 +        .parse()
 +        .unwrap();
 +    assert!(blocklist_size > 0);

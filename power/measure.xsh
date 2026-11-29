@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
+source-bash @(root.parent / 'bench.env')
 sys.path.insert(0, str(root.parent.parent / 'joulock-holmes'))
 from joulock_holmes import analyze, measure
 
@@ -34,7 +35,7 @@ def summarize(output, row):
 parser = argparse.ArgumentParser()
 parser.add_argument('target', nargs='?', default='all', choices=['all', 'classic', 'classical', 'snarkblock', 'alpaca'])
 parser.add_argument('--stage', default='all', choices=['all', 'sync', 'auth'])
-parser.add_argument('--syncs', type=int, default=int(os.environ.get('ALPACA_BLOCKLIST_SIZE', '6508')), help='ALPACA block count (default: %(default)s)')
+parser.add_argument('--syncs', type=int, default=int($REVOKE_PER_DAY), help='revocations per day (default: %(default)s)')
 parser.add_argument('--trials', type=int, default=int(os.environ.get('BENCH_TRIALS', '1')), help='trials per measurement (default: %(default)s)')
 parser.add_argument('--analyze', type=Path, help='reanalyze a saved measurement directory')
 parser.add_argument('--serial', help='ADB device serial')
@@ -51,13 +52,11 @@ stages = ['sync', 'auth'] if args.stage == 'all' else [args.stage]
 for target in targets:
     for stage in stages:
         output = root / 'results' / f'{stamp}-{target}-{stage}'
-        command = f'BENCH_TRIALS={args.trials} bash bench.sh {stage} {target}'
+        command = f'REVOKE_PER_DAY={args.syncs} BENCH_TRIALS={args.trials} bash bench.sh {stage} {target}'
         if target == 'snarkblock':
             for name in ['SNARKBLOCK_CHUNK_SIZE', 'SNARKBLOCK_NUM_CHUNKS', 'SNARKBLOCK_HEAD_CHUNK_SIZE', 'SNARKBLOCK_ENTRIES']:
                 if name in os.environ:
                     command = f'{name}={int(os.environ[name])} ' + command
-        if target == 'alpaca':
-            command = f'ALPACA_BLOCKLIST_SIZE={args.syncs} ' + command
         print(f'{target} {stage} results: {output}', flush=True)
         row = measure(output, command, serial=args.serial)
         print(output.joinpath('benchmark.log').read_text(), end='')

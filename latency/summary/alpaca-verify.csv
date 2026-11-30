@@ -1,0 +1,2 @@
+case,revocations_per_day,trials,latency_s,status,exit_code
+twitch,6508,5,0.31972533,ok,0

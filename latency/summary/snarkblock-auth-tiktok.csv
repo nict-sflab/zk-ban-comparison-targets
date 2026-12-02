@@ -1,0 +1,17 @@
+tiktok snarkblock: auth
+    Finished `bench` profile [optimized + debuginfo] target(s) in 0.46s
+     Running benches/bench.rs (target/release/build/bench-snarkblock/bdf602c51f84c43f/out/bench-bdf602c51f84c43f)
+Gnuplot not found, using plotters backend
+SNARKBlock auth: preparing keys for 1131644540 entries, 2097150 head chunks
+SNARKBlock auth: keys ready
+memory allocation of memory allocation of 36864 bytes failed
+skipping backtrace printing to avoid potential recursion
+36864 bytes failed
+memory allocation of 36864 bytes failed
+skipping backtrace printing to avoid potential recursion
+memory allocation of 36864 bytes failed
+skipping backtrace printing to avoid potential recursion
+error: bench failed, to rerun pass `--bench bench`
+
+Caused by:
+  process didn't exit successfully: `/data/data/com.termux/files/home/zk-ban-comparison-targets/snarkblock/target/release/build/bench-snarkblock/bdf602c51f84c43f/out/bench-bdf602c51f84c43f --sample-size 20 --bench` (signal: 6, SIGABRT: process abort signal)

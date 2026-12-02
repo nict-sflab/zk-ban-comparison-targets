@@ -1,0 +1,11 @@
+goos: android
+goarch: arm64
+pkg: github.com/akakou/zk-ban-comparisons/abration/bench
+BenchmarkSync/Prove-8         	       5	103694077061 ns/op	      9152 entries/op	       143.0 proofs/op	         4.000 workers
+--- BENCH: BenchmarkSync/Prove-8
+    bench_test.go:125: pid=21446 clock=CLOCK_BOOTTIME start_ns=5162478752072 end_ns=5259363808597 iterations=1
+    bench_test.go:125: pid=21446 clock=CLOCK_BOOTTIME start_ns=5259366232466 end_ns=5777836605725 iterations=5
+BenchmarkSync/Link-8          	       5	2568098422 ns/op
+BenchmarkSync/Verify-8        	       5	3910837868 ns/op
+PASS
+ok  	github.com/akakou/zk-ban-comparisons/abration/bench	891.698s

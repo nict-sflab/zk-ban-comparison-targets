@@ -1,2 +1,2 @@
 case,revocations_per_day,trials,latency_s,status,exit_code
-twitch,6508,1,47.231282982,ok,0
+twitch,6508,5,69.634015569,ok,0

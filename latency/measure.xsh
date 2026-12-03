@@ -35,16 +35,17 @@ parser.add_argument(
 parser.add_argument(
     '--trials',
     type=int,
-    default=int(os.environ.get('BENCH_TRIALS', '1')),
+    default=int(os.environ.get('BENCH_TRIALS', '5')),
     help='trials per measurement (default: %(default)s)',
 )
 parser.add_argument('--allow-failure', action='store_true', help='save failed measurements and continue')
+parser.add_argument('--skip-alpaca-sync', action='store_true', help='skip ALPACA sync measurements')
+parser.add_argument('--skip-snarkblock-tiktok-auth', action='store_true', help='skip SNARKBlock TikTok auth measurements')
 args = parser.parse_args()
 if args.syncs < 1 or args.trials < 1:
     parser.error('--syncs and --trials must be positive')
 
 cd @(root.parent)
-$BENCH_TRIALS = str(args.trials)
 $REVOKE_PER_DAY = str(args.syncs)
 stamp = datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d-%H%M%S-%f')
 
@@ -64,6 +65,13 @@ scenario = $BENCH_CASE
 
 for target in targets:
     for stage in stages:
+        if (args.skip_alpaca_sync and target == 'alpaca' and stage == 'sync') or (
+            args.skip_snarkblock_tiktok_auth and target == 'snarkblock' and scenario == 'tiktok' and stage == 'auth'
+        ):
+            print(f'{scenario} {target} {stage}: skipped', flush=True)
+            continue
+        trials = 1 if target == 'snarkblock' and scenario == 'tiktok' and stage == 'auth' else args.trials
+        $BENCH_TRIALS = str(trials)
         output = root / 'results' / f'{stamp}-{scenario}-{target}-{stage}'
         output.mkdir(parents=True)
         print(f'{target} {stage} results: {output}', flush=True)
@@ -77,7 +85,7 @@ for target in targets:
                 f'BENCH_CASE={scenario}',
                 f'BENCH_DATA_DIR={remote_data_dir}',
                 f'REVOKE_PER_DAY={args.syncs}',
-                f'BENCH_TRIALS={args.trials}',
+                f'BENCH_TRIALS={trials}',
             ]
             if target == 'snarkblock':
                 chunk_options = [
@@ -116,7 +124,7 @@ for target in targets:
 
         markers = re.findall(r'\biterations=1 trials=(\d+) latency_s=([0-9.]+)\b', log)
         status = 'failed' if exit_code else 'ok' if len(markers) == 1 else 'invalid_measurement'
-        trials, latency = markers[0] if status == 'ok' else (args.trials, None)
+        trials, latency = markers[0] if status == 'ok' else (trials, None)
 
         summary = {
             'case': scenario,

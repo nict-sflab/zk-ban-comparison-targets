@@ -1,0 +1,14 @@
+kind,name,bytes
+storage,agg-chunk-4094.pk,1179664
+storage,agg-chunk-4094.vk,288
+storage,agg-iwf.pk,4624
+storage,agg-iwf.vk,288
+storage,chunk-731.pk,112536248
+storage,chunk-731.vk,141232
+storage,chunk-90.pk,13903832
+storage,chunk-90.vk,18160
+storage,iwf-1.pk,5358000
+storage,iwf-1.vk,1256
+storage,total,133143592
+signature,binary,101962
+signature,zlib,100006

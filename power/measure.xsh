@@ -36,9 +36,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument('target', nargs='?', default='all', choices=['all', 'classic', 'classical', 'snarkblock', 'alpaca'])
 parser.add_argument('--stage', default='all', choices=['all', 'sync', 'auth'])
 parser.add_argument('--syncs', type=int, default=int($REVOKE_PER_DAY), help='revocations per day (default: %(default)s)')
-parser.add_argument('--trials', type=int, default=int(os.environ.get('BENCH_TRIALS', '1')), help='trials per measurement (default: %(default)s)')
+parser.add_argument('--trials', type=int, default=int(os.environ.get('BENCH_TRIALS', '5')), help='trials per measurement (default: %(default)s)')
 parser.add_argument('--analyze', type=Path, help='reanalyze a saved measurement directory')
 parser.add_argument('--serial', help='ADB device serial')
+parser.add_argument('--skip-alpaca-sync', action='store_true', help='skip ALPACA sync measurements')
+parser.add_argument('--skip-snarkblock-tiktok-auth', action='store_true', help='skip SNARKBlock TikTok auth measurements')
 args = parser.parse_args()
 if args.analyze:
     summarize(args.analyze, analyze(args.analyze))
@@ -51,8 +53,14 @@ targets = $BENCH_TARGETS.split() if args.target == 'all' else [args.target.repla
 stages = ['sync', 'auth'] if args.stage == 'all' else [args.stage]
 for target in targets:
     for stage in stages:
+        if (args.skip_alpaca_sync and target == 'alpaca' and stage == 'sync') or (
+            args.skip_snarkblock_tiktok_auth and target == 'snarkblock' and $BENCH_CASE == 'tiktok' and stage == 'auth'
+        ):
+            print(f'{$BENCH_CASE} {target} {stage}: skipped', flush=True)
+            continue
+        trials = 1 if target == 'snarkblock' and $BENCH_CASE == 'tiktok' and stage == 'auth' else args.trials
         output = root / 'results' / f'{stamp}-{target}-{stage}'
-        command = f'BENCH_CASE={$BENCH_CASE} BENCH_DATA_DIR={$BENCH_DATA_DIR} REVOKE_PER_DAY={args.syncs} BENCH_TRIALS={args.trials} bash bench.sh {stage} {target}'
+        command = f'BENCH_CASE={$BENCH_CASE} BENCH_DATA_DIR={$BENCH_DATA_DIR} REVOKE_PER_DAY={args.syncs} BENCH_TRIALS={trials} bash bench.sh {stage} {target}'
         if target == 'snarkblock':
             for name in ['SNARKBLOCK_CHUNK_SIZE', 'SNARKBLOCK_NUM_CHUNKS', 'SNARKBLOCK_HEAD_CHUNK_SIZE', 'SNARKBLOCK_ENTRIES']:
                 if name in os.environ:
